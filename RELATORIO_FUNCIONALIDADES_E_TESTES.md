@@ -9,27 +9,27 @@ Todas as funcionalidades do site original foram mapeadas, mantidas e integradas 
 
 | Categoria | Funcionalidade Original | Status no Aplicativo Desktop | Observações / Melhorias |
 |---|---|---|---|
-| **Identidade Visual** | Tema Cyberdeck / Matrix escuro com CRT scanlines | ✅ 100% Preservado | Overlay CRT, sombras neon e animações intactas |
-| **Animações** | Chuva de código Matrix no Canvas | ✅ 100% Preservado | Adapta a cor primária de acordo com o tema selecionado |
-| **Tipografia** | 5 Fontes Google (Chakra, JetBrains Mono, etc.) | ✅ 100% Preservado | Fontes baixadas e embutidas localmente para modo offline |
-| **Navegação** | Abas de navegação (Perfil, Perícias, Arsenal, Dossiê) | ✅ 100% Preservado | Transições suaves entre abas sem recarregamento |
-| **Aba 01: Perfil** | Dossiê, Atributos (STR, AGI, WIL, LOG, CHA, EDG) | ✅ 100% Preservado | Steppers táteis, limites por metatipo e cálculo derivado |
-| **Aba 01: Condição** | Monitores de Dano Físico, Atordoamento e Armadura | ✅ 100% Preservado | Fórmulas oficiais de Shadowrun Anarchy (8 + STR/2, etc.) |
-| **Aba 01: Penalidades** | Cálculo automático de penalidades de ferimentos | ✅ 100% Preservado | Penalidade de -1 para cada 3 caixas de dano preenchidas |
-| **Aba 01: Karma** | Controle de Karma Total vs Karma Disponível | ✅ 100% Preservado | Alternância por abas com badges de contagem em tempo real |
-| **Aba 01: Lances** | Cues e Disposições com adição/remoção dinâmica | ✅ 100% Preservado | Adição rápida com inputs táteis |
-| **Aba 02: Perícias** | Perícias de Ação divididas por atributo-chave | ✅ 100% Preservado | Cálculo automático de Reserva (Atributo + Perícia + Bônus) |
-| **Aba 02: Conhecimento**| Perícias de Conhecimento e Idiomas | ✅ 100% Preservado | Suporte a especializações e notas |
-| **Aba 03: Arsenal** | Armas oficiais do livro + armas personalizadas | ✅ 100% Preservado | Dano, alcance, notas e botão de rolagem direta integrada |
-| **Aba 03: Amps** | Amplificações de Sombra e Medidor de Essência | ✅ 100% Preservado | Barra de Integridade Biológica (100% a 0%) neon ciano |
-| **Aba 03: Equipamento**| Inventário geral e veículos | ✅ 100% Preservado | Gestão de itens com quantidade e descrições |
-| **Aba 04: Dossiê** | Rede de Contatos (Conexões) e Diário de Missões | ✅ 100% Preservado | Área de texto para anotações clandestinas e contatos |
-| **Matrix D6 Roller** | Rolador matricial D6 com Trunfo e Dado de Falha | ✅ 100% Preservado | Suporte a atalhos Espaço/Enter, contagem de hits e glitches |
-| **Seletor de Temas** | 7 Esquemas táteis (Verde, Âmbar, Ciano, etc.) + Hex | ✅ 100% Preservado | Pré-visualização em tempo real e persistência no Windows |
-| **Gestão Multi-Fichas**| Criar, alternar, duplicar e excluir fichas de runners | ✅ 100% Preservado | Totalmente migrado para arquivos individuais em `%APPDATA%` |
-| **Importação/Exportação**| Importar e Exportar ficha individual em `.json` | ✅ 100% Preservado | Utiliza caixas de diálogo nativas do Windows |
-| **Backup Completo** | Backup total do acervo e restauração de acervo | 🌟 Novo Recurso | Botões dedicados no gerenciador e atalhos no menu |
-| **Exportação PDF** | Impressão e exportação para documento PDF | 🌟 Novo Recurso | `@media print` formatado para visual de dossiê oficial |
+| **Identidade Visual** | Tema Cyberdeck / Matrix escuro com CRT scanlines | [OK] 100% Preservado | Overlay CRT, sombras neon e animações intactas |
+| **Animações** | Chuva de código Matrix no Canvas | [OK] 100% Preservado | Adapta a cor primária de acordo com o tema selecionado |
+| **Tipografia** | 5 Fontes Google (Chakra, JetBrains Mono, etc.) | [OK] 100% Preservado | Fontes baixadas e embutidas localmente para modo offline |
+| **Navegação** | Abas de navegação (Perfil, Perícias, Arsenal, Dossiê) | [OK] 100% Preservado | Transições suaves entre abas sem recarregamento |
+| **Aba 01: Perfil** | Dossiê, Atributos (STR, AGI, WIL, LOG, CHA, EDG) | [OK] 100% Preservado | Steppers táteis, limites por metatipo e cálculo derivado |
+| **Aba 01: Condição** | Monitores de Dano Físico, Atordoamento e Armadura | [OK] 100% Preservado | Fórmulas oficiais de Shadowrun Anarchy (8 + STR/2, etc.) |
+| **Aba 01: Penalidades** | Cálculo automático de penalidades de ferimentos | [OK] 100% Preservado | Penalidade de -1 para cada 3 caixas de dano preenchidas |
+| **Aba 01: Karma** | Controle de Karma Total vs Karma Disponível | [OK] 100% Preservado | Alternância por abas com badges de contagem em tempo real |
+| **Aba 01: Lances** | Cues e Disposições com adição/remoção dinâmica | [OK] 100% Preservado | Adição rápida com inputs táteis |
+| **Aba 02: Perícias** | Perícias de Ação divididas por atributo-chave | [OK] 100% Preservado | Cálculo automático de Reserva (Atributo + Perícia + Bônus) |
+| **Aba 02: Conhecimento**| Perícias de Conhecimento e Idiomas | [OK] 100% Preservado | Suporte a especializações e notas |
+| **Aba 03: Arsenal** | Armas oficiais do livro + armas personalizadas | [OK] 100% Preservado | Dano, alcance, notas e botão de rolagem direta integrada |
+| **Aba 03: Amps** | Amplificações de Sombra e Medidor de Essência | [OK] 100% Preservado | Barra de Integridade Biológica (100% a 0%) neon ciano |
+| **Aba 03: Equipamento**| Inventário geral e veículos | [OK] 100% Preservado | Gestão de itens com quantidade e descrições |
+| **Aba 04: Dossiê** | Rede de Contatos (Conexões) e Diário de Missões | [OK] 100% Preservado | Área de texto para anotações clandestinas e contatos |
+| **Matrix D6 Roller** | Rolador matricial D6 com Trunfo e Dado de Falha | [OK] 100% Preservado | Suporte a atalhos Espaço/Enter, contagem de hits e glitches |
+| **Seletor de Temas** | 7 Esquemas táteis (Verde, Âmbar, Ciano, etc.) + Hex | [OK] 100% Preservado | Pré-visualização em tempo real e persistência no Windows |
+| **Gestão Multi-Fichas**| Criar, alternar, duplicar e excluir fichas de runners | [OK] 100% Preservado | Totalmente migrado para arquivos individuais em `%APPDATA%` |
+| **Importação/Exportação**| Importar e Exportar ficha individual em `.json` | [OK] 100% Preservado | Utiliza caixas de diálogo nativas do Windows |
+| **Backup Completo** | Backup total do acervo e restauração de acervo | [*] Novo Recurso | Botões dedicados no gerenciador e atalhos no menu |
+| **Exportação PDF** | Impressão e exportação para documento PDF | [*] Novo Recurso | `@media print` formatado para visual de dossiê oficial |
 
 ---
 

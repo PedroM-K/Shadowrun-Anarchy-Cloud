@@ -15,10 +15,17 @@ import {
   openThemeModal,
   closeThemeModal,
   initCyberSelects,
-  syncCyberSelect
+  syncCyberSelect,
+  playTacticalSound
 } from "./ui.js";
 import { exportCharacterToFile, readJsonFile, validateCharacterData, migrateCharacterData } from "./importer-exporter.js";
-import { calculateSkillDicePool } from "./rules.js";
+import {
+  calculateSkillDicePool,
+  calculateVehiclePilotingPool,
+  calculateVehicleDefensePool,
+  calculateVehicleWeaponPool,
+  calculateVehicleRepairPool
+} from "./rules.js";
 import {
   METATYPES,
   ATTRIBUTE_SKILL_PRESETS,
@@ -39,6 +46,9 @@ let rainColorDim = "rgba(0, 255, 102, 0.65)";
 
 function bootTerminal() {
   try {
+    // Define o título da aba no navegador dinamicamente para não gerar prévias indesejadas em links
+    document.title = "Terminal Clandestino de Gerenciamento de Runner — Shadowrun: Anarchy";
+
     // Aplica o tema imediatamente para evitar piscar cores incorretas
     currentThemeConfig = loadSavedTheme();
     updateRainThemeColors(currentThemeConfig.id, currentThemeConfig.customHex);
@@ -137,6 +147,8 @@ function setupNavigation() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   });
+
+
 
   closeSidebarBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -715,8 +727,13 @@ function setupDelegatedEvents() {
     });
   });
 
+  const dropdownMobileBackdrop = document.getElementById("dropdown-mobile-backdrop");
+
   // Fecha todos os menus dropdowns abertos
   function closeAllDropdowns(exceptEl = null) {
+    if (dropdownMobileBackdrop) {
+      dropdownMobileBackdrop.classList.remove("active");
+    }
     document.querySelectorAll(".skills-category-header.is-dropdown-open").forEach(h => {
       if (!exceptEl || !h.contains(exceptEl)) h.classList.remove("is-dropdown-open");
     });
@@ -729,9 +746,9 @@ function setupDelegatedEvents() {
     });
   }
 
-  // Cliques fora fecham menus suspensos
+  // Cliques no fundo escuro mobile ou fora fecham menus suspensos
   document.addEventListener("click", (e) => {
-    if (!e.target.closest(".cyber-dropdown") && !e.target.closest(".cyber-select-custom")) {
+    if (e.target === dropdownMobileBackdrop || (!e.target.closest(".cyber-dropdown") && !e.target.closest(".cyber-select-custom"))) {
       closeAllDropdowns();
     }
   });
@@ -747,6 +764,32 @@ function setupDelegatedEvents() {
   mainDeck.addEventListener("click", (e) => {
     const target = e.target;
 
+    // Alternância das sub-abas internas da aba de Carga (Arsenal, Amps, Itens, Veículos)
+    const gearSubtabBtn = target.closest(".gear-subtab-btn");
+    if (gearSubtabBtn) {
+      e.preventDefault();
+      const subtab = gearSubtabBtn.getAttribute("data-subtab") || "all";
+      document.querySelectorAll(".gear-subtab-btn").forEach(b => {
+        b.classList.toggle("active", b === gearSubtabBtn);
+      });
+      const gearPanels = {
+        weapons: document.getElementById("panel-gear-weapons"),
+        amps: document.getElementById("panel-gear-amps"),
+        items: document.getElementById("panel-gear-items"),
+        vehicles: document.getElementById("panel-gear-vehicles")
+      };
+      Object.entries(gearPanels).forEach(([key, panel]) => {
+        if (!panel) return;
+        if (subtab === "all" || subtab === key) {
+          panel.style.display = "";
+        } else {
+          panel.style.display = "none";
+        }
+      });
+      playTacticalSound("tick");
+      return;
+    }
+
     // Toggle e seleção dos dropdowns estilizados (Perícias)
     const skillTrigger = target.closest(".skill-picker-trigger");
     if (skillTrigger) {
@@ -759,6 +802,9 @@ function setupDelegatedEvents() {
       dropdown.classList.toggle("is-open", !wasOpen);
       if (catHeader) catHeader.classList.toggle("is-dropdown-open", !wasOpen);
       skillTrigger.setAttribute("aria-expanded", String(!wasOpen));
+      if (!wasOpen && dropdownMobileBackdrop && window.innerWidth <= 680) {
+        dropdownMobileBackdrop.classList.add("active");
+      }
       return;
     }
 
@@ -854,6 +900,9 @@ function setupDelegatedEvents() {
       closeAllDropdowns(customSelect);
       customSelect.classList.toggle("is-open", !wasOpen);
       selectTrigger.setAttribute("aria-expanded", String(!wasOpen));
+      if (!wasOpen && dropdownMobileBackdrop && window.innerWidth <= 680) {
+        dropdownMobileBackdrop.classList.add("active");
+      }
       return;
     }
 
@@ -880,7 +929,25 @@ function setupDelegatedEvents() {
       return;
     }
 
-    // Clique nas caixas de dano
+    // Clique nas caixas de blindagem do veículo ou drone
+    const vehArmorCell = target.closest(".vehicle-armor-cell");
+    if (vehArmorCell) {
+      e.preventDefault();
+      const vehIdx = parseInt(vehArmorCell.getAttribute("data-veh-index"), 10);
+      const cellIdx = parseInt(vehArmorCell.getAttribute("data-index"), 10);
+      if (!isNaN(vehIdx) && !isNaN(cellIdx)) {
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]) {
+            const current = Number(char.vehicles[vehIdx].armorDamage) || 0;
+            char.vehicles[vehIdx].armorDamage = (current === cellIdx) ? (cellIdx - 1) : cellIdx;
+          }
+        });
+        playTacticalSound("tick");
+      }
+      return;
+    }
+
+    // Clique nas caixas de dano do personagem (Físico, Atordoamento, Armadura)
     const cell = target.closest(".track-cell");
     if (cell) {
       const track = cell.getAttribute("data-track");
@@ -999,6 +1066,207 @@ function setupDelegatedEvents() {
     if (target.classList.contains("btn-remove-weapon")) {
       const idx = parseInt(target.getAttribute("data-index"), 10);
       store.update(char => char.weapons?.splice(idx, 1));
+      return;
+    }
+
+    // --- Interações da Frota de Veículos e Drones ---
+
+    // Adicionar veículo ou drone personalizado
+    if (target.id === "btn-add-vehicle-custom" || target.closest("#btn-add-vehicle-custom")) {
+      e.preventDefault();
+      const newVeh = {
+        id: `veh_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+        name: "Novo Veículo",
+        type: "vehicle",
+        category: "Terrestre / Utilitário",
+        handlingSkill: "pilot_ground",
+        armorRating: 8,
+        armorDamage: 0,
+        pilotMode: "ra",
+        weapons: [],
+        notes: ""
+      };
+      store.update(char => {
+        if (!Array.isArray(char.vehicles)) char.vehicles = [];
+        char.vehicles.push(newVeh);
+      });
+      showToast("Novo chassi registrado na frota!", "info");
+      playTacticalSound("tick");
+      return;
+    }
+
+    // Excluir veículo ou drone
+    const removeVehBtn = target.closest(".btn-remove-vehicle");
+    if (removeVehBtn) {
+      e.preventDefault();
+      const idx = parseInt(removeVehBtn.getAttribute("data-index"), 10);
+      if (!isNaN(idx)) {
+        store.update(char => {
+          if (Array.isArray(char.vehicles)) {
+            char.vehicles.splice(idx, 1);
+          }
+        });
+        showToast("Veículo removido da frota.", "info");
+      }
+      return;
+    }
+
+    // Alternar modo de pilotagem: Realidade Aumentada (RA) vs RV Fuseado (Jumped In)
+    const pilotModeBtn = target.closest(".btn-pilot-mode");
+    if (pilotModeBtn) {
+      e.preventDefault();
+      const idx = parseInt(pilotModeBtn.getAttribute("data-index"), 10);
+      if (!isNaN(idx)) {
+        let newMode = "ra";
+        store.update(char => {
+          if (char.vehicles?.[idx]) {
+            newMode = char.vehicles[idx].pilotMode === "rv" ? "ra" : "rv";
+            char.vehicles[idx].pilotMode = newMode;
+          }
+        });
+        playTacticalSound("tick");
+        showToast(newMode === "rv" ? ">> Modo RV Fuseado ativado (+1D em todos os testes)!" : "[RA] Modo RA Manual ativo.", "info");
+      }
+      return;
+    }
+
+
+
+    // Ações rápidas de blindagem do veículo (+1, -1, restaurar)
+    if (target.classList.contains("btn-veh-armor-inc")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[vehIdx]) {
+          const max = Number(char.vehicles[vehIdx].armorRating) || 8;
+          const cur = Number(char.vehicles[vehIdx].armorDamage) || 0;
+          char.vehicles[vehIdx].armorDamage = Math.min(max, cur + 1);
+        }
+      });
+      return;
+    }
+    if (target.classList.contains("btn-veh-armor-dec")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[vehIdx]) {
+          const cur = Number(char.vehicles[vehIdx].armorDamage) || 0;
+          char.vehicles[vehIdx].armorDamage = Math.max(0, cur - 1);
+        }
+      });
+      return;
+    }
+    if (target.classList.contains("btn-veh-armor-clear")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[vehIdx]) {
+          char.vehicles[vehIdx].armorDamage = 0;
+        }
+      });
+      showToast("Blindagem veicular restaurada!", "success");
+      return;
+    }
+
+    // Rolagens rápidas de dados do veículo (Pilotagem, Defesa, Reparo e Armas Embarcadas)
+    const rollPilotBtn = target.closest(".btn-roll-veh-pilot");
+    if (rollPilotBtn) {
+      e.preventDefault();
+      const idx = parseInt(rollPilotBtn.getAttribute("data-index"), 10);
+      const veh = store.get()?.vehicles?.[idx];
+      if (veh) {
+        const poolData = calculateVehiclePilotingPool(store.get(), veh);
+        openDiceModal({
+          title: `PILOTAGEM // ${veh.name.toUpperCase()}`,
+          pool: poolData.total,
+          skillName: `${poolData.skillName}${veh.pilotMode === "rv" ? " [RV FUSEADO +1D]" : ""}`,
+          attributeName: "Agilidade"
+        });
+      }
+      return;
+    }
+
+    const rollDefenseBtn = target.closest(".btn-roll-veh-defense");
+    if (rollDefenseBtn) {
+      e.preventDefault();
+      const idx = parseInt(rollDefenseBtn.getAttribute("data-index"), 10);
+      const veh = store.get()?.vehicles?.[idx];
+      if (veh) {
+        const poolData = calculateVehicleDefensePool(store.get(), veh);
+        openDiceModal({
+          title: `DEFESA VEICULAR // ${veh.name.toUpperCase()}`,
+          pool: poolData.total,
+          skillName: `Defesa de Veículo${veh.pilotMode === "rv" ? " [RV FUSEADO +1D]" : ""}`,
+          attributeName: "Agilidade + Lógica"
+        });
+      }
+      return;
+    }
+
+    const rollRepairBtn = target.closest(".btn-roll-veh-repair");
+    if (rollRepairBtn) {
+      e.preventDefault();
+      const idx = parseInt(rollRepairBtn.getAttribute("data-index"), 10);
+      const veh = store.get()?.vehicles?.[idx];
+      if (veh) {
+        const poolData = calculateVehicleRepairPool(store.get());
+        openDiceModal({
+          title: `REPARO TÉCNICO // ${veh.name.toUpperCase()}`,
+          pool: poolData.total,
+          skillName: "Engenharia (Conserto de Blindagem)",
+          attributeName: "Lógica"
+        });
+      }
+      return;
+    }
+
+    const rollWeaponBtn = target.closest(".btn-roll-veh-weapon");
+    if (rollWeaponBtn) {
+      e.preventDefault();
+      const vehIdx = parseInt(rollWeaponBtn.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(rollWeaponBtn.getAttribute("data-wep-index"), 10);
+      const veh = store.get()?.vehicles?.[vehIdx];
+      const wep = veh?.weapons?.[wepIdx];
+      if (veh && wep) {
+        const poolData = calculateVehicleWeaponPool(store.get(), veh);
+        openDiceModal({
+          title: `DISPARO // ${wep.name.toUpperCase()}`,
+          pool: poolData.total,
+          skillName: `Armas de Veículo: ${wep.damage || "8F"}${veh.pilotMode === "rv" ? " [RV +1D]" : ""}`,
+          attributeName: "Agilidade"
+        });
+      }
+      return;
+    }
+
+    // Armamento embarcado: adicionar e remover
+    const addVehWepBtn = target.closest(".btn-add-veh-weapon");
+    if (addVehWepBtn) {
+      e.preventDefault();
+      const vehIdx = parseInt(addVehWepBtn.getAttribute("data-veh-index"), 10);
+      if (!isNaN(vehIdx)) {
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]) {
+            if (!Array.isArray(char.vehicles[vehIdx].weapons)) char.vehicles[vehIdx].weapons = [];
+            char.vehicles[vehIdx].weapons.push({
+              name: "Nova Arma Montada",
+              damage: "8F",
+              range: "Perto OK, Afastado OK, Distante -2",
+              notes: ""
+            });
+          }
+        });
+      }
+      return;
+    }
+
+    const removeVehWepBtn = target.closest(".btn-remove-veh-weapon");
+    if (removeVehWepBtn) {
+      e.preventDefault();
+      const vehIdx = parseInt(removeVehWepBtn.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(removeVehWepBtn.getAttribute("data-wep-index"), 10);
+      if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+        store.update(char => {
+          char.vehicles?.[vehIdx]?.weapons?.splice(wepIdx, 1);
+        });
+      }
       return;
     }
 
@@ -1125,6 +1393,22 @@ function setupDelegatedEvents() {
   // Edição de campos de texto e seleções
   mainDeck.addEventListener("input", (e) => {
     const target = e.target;
+    // Seleção de perícia de pilotagem e tipo operacional de veículo
+    if (target.classList.contains("veh-skill-select")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
+      });
+      return;
+    }
+    if (target.classList.contains("veh-type-select")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
+      });
+      return;
+    }
+
     const idx = parseInt(target.getAttribute("data-index"), 10);
     if (isNaN(idx)) return;
 
@@ -1246,6 +1530,70 @@ function setupDelegatedEvents() {
       return;
     }
 
+    // Campos de texto e especificações de Veículos e Drones
+    if (target.classList.contains("veh-name-input")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[idx]) char.vehicles[idx].name = target.value;
+      }, true, typingMeta);
+      return;
+    }
+    if (target.classList.contains("veh-cat-input")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[idx]) char.vehicles[idx].category = target.value;
+      }, true, typingMeta);
+      return;
+    }
+    if (target.classList.contains("veh-notes-input")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[idx]) char.vehicles[idx].notes = target.value;
+      }, true, typingMeta);
+      return;
+    }
+    if (target.classList.contains("veh-armor-max-input")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      const val = Math.max(1, Math.min(40, parseInt(target.value, 10) || 1));
+      store.update(char => {
+        if (char.vehicles?.[idx]) {
+          char.vehicles[idx].armorRating = val;
+          char.vehicles[idx].armorDamage = Math.min(Number(char.vehicles[idx].armorDamage) || 0, val);
+        }
+      }, true, typingMeta);
+      return;
+    }
+    if (target.classList.contains("veh-wep-name")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+          char.vehicles[vehIdx].weapons[wepIdx].name = target.value;
+        }
+      }, true, typingMeta);
+      return;
+    }
+    if (target.classList.contains("veh-wep-dmg")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+          char.vehicles[vehIdx].weapons[wepIdx].damage = target.value;
+        }
+      }, true, typingMeta);
+      return;
+    }
+    if (target.classList.contains("veh-wep-range")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+          char.vehicles[vehIdx].weapons[wepIdx].range = target.value;
+        }
+      }, true, typingMeta);
+      return;
+    }
+
   });
 
   mainDeck.addEventListener("change", (e) => {
@@ -1321,6 +1669,22 @@ function setupDelegatedEvents() {
         }
       });
       picker.selectedIndex = 0;
+      return;
+    }
+
+    // Seleção de perícia de pilotagem e tipo operacional de veículo
+    if (target.classList.contains("veh-skill-select")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
+      });
+      return;
+    }
+    if (target.classList.contains("veh-type-select")) {
+      const idx = parseInt(target.getAttribute("data-index"), 10);
+      store.update(char => {
+        if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
+      });
       return;
     }
 

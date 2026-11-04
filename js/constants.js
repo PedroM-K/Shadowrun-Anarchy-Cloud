@@ -158,12 +158,6 @@ export const GAME_LEVELS = {
   }
 };
 
-export const AWAKENED_TYPES = [
-  { id: "", label: "—" },
-  { id: "awakened", label: "Desperto" },
-  { id: "emerged", label: "Emergido" }
-];
-
 export const ATTRIBUTES = [
   {
     key: "str",
@@ -217,232 +211,6 @@ export const ATTRIBUTES = [
   }
 ];
 
-export const DEFAULT_ANARCHY_SKILLS = [
-  // Perícias de Agilidade (AGI)
-  {
-    id: "athletics",
-    name: "Atletismo",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Correr, saltar, nadar e acrobacia."
-  },
-  {
-    id: "firearms",
-    name: "Armas de Fogo",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Pistolas, escopetas, submetralhadoras e fuzis."
-  },
-  {
-    id: "projectiles",
-    name: "Armas de Projéteis",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Arcos, bestas, armas de arremesso e certos ataques de criatura."
-  },
-  {
-    id: "vehicle_weapons",
-    name: "Armas de Veículo",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Armas montadas em veículos, armas montadas em drones e em suportes/tripés fixos."
-  },
-  {
-    id: "heavy_weapons",
-    name: "Armas Pesadas",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Metralhadoras, canhões de assalto, lança-mísseis e lança-granadas."
-  },
-  {
-    id: "escape_artist",
-    name: "Arte da Fuga",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Escapar de amarras e algemas, contorcionismo e despistar perseguidores."
-  },
-  {
-    id: "close_combat",
-    name: "Combate Corpo a Corpo",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Combate armado, combate desarmado e artes marciais."
-  },
-  {
-    id: "stealth",
-    name: "Furtividade",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Esgueirar, empalmar e prestidigitação."
-  },
-  {
-    id: "pilot_other",
-    name: "Pilotar (Outros)",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Barcos, aviões e praticamente qualquer coisa que se mova em algo diferente do chão."
-  },
-  {
-    id: "pilot_ground",
-    name: "Pilotar (Terrestres)",
-    attr: "agi",
-    category: "Agilidade",
-    rating: 0,
-    spec: "",
-    description: "Carros, caminhões, motos e até tanques. Drones com rodas e esteiras também."
-  },
-
-  // Perícias de Vontade (WIL)
-  {
-    id: "conjuring",
-    name: "Convocação",
-    attr: "wil",
-    category: "Vontade",
-    rating: 0,
-    spec: "",
-    description: "Invocação e banimento de espíritos. Apenas magistas. Impossível seu uso destreinado."
-  },
-  {
-    id: "astral_combat",
-    name: "Combate Astral",
-    attr: "wil",
-    category: "Vontade",
-    rating: 0,
-    spec: "",
-    description: "Combate astral/de espíritos. Apenas plano astral. Apenas magistas."
-  },
-  {
-    id: "sorcery",
-    name: "Feitiçaria",
-    attr: "wil",
-    category: "Vontade",
-    rating: 0,
-    spec: "",
-    description: "Conjuração, conjuração ritual, encantação e contramágica. Apenas magistas. Impossível seu uso destreinado."
-  },
-  {
-    id: "survival",
-    name: "Sobrevivência",
-    attr: "wil",
-    category: "Vontade",
-    rating: 0,
-    spec: "",
-    description: "Sobrevivência na natureza, navegação e jejuar."
-  },
-
-  // Perícias de Lógica (LOG)
-  {
-    id: "biotech",
-    name: "Biotecnologia",
-    attr: "log",
-    category: "Lógica",
-    rating: 0,
-    spec: "",
-    description: "Primeiros socorros, medicina e cibertecnologia."
-  },
-  {
-    id: "electronics",
-    name: "Eletrônica",
-    attr: "log",
-    category: "Lógica",
-    rating: 0,
-    spec: "",
-    description: "Hardware e software de computadores, reparo de ciberdeck."
-  },
-  {
-    id: "engineering",
-    name: "Engenharia",
-    attr: "log",
-    category: "Lógica",
-    rating: 0,
-    spec: "",
-    description: "Reparo de automóveis, reparo de aeronaves e reparo de embarcações."
-  },
-  {
-    id: "hacking",
-    name: "Hackear",
-    attr: "log",
-    category: "Lógica",
-    rating: 0,
-    spec: "",
-    description: "Hackear computadores e cibercombate."
-  },
-  {
-    id: "tracking",
-    name: "Rastrear",
-    attr: "log",
-    category: "Lógica",
-    rating: 0,
-    spec: "",
-    description: "Rastreio físico, rastreio pela Matriz e perseguição."
-  },
-  {
-    id: "tasking",
-    name: "Tarefa",
-    attr: "log",
-    category: "Lógica",
-    rating: 0,
-    spec: "",
-    description: "Invocar sprites, tecer formas complexas e tarefas da Matriz. Apenas tecnomantes. Impossível seu uso destreinado."
-  },
-
-  // Perícias de Carisma (CHA)
-  {
-    id: "disguise",
-    name: "Disfarce",
-    attr: "cha",
-    category: "Carisma",
-    rating: 0,
-    spec: "",
-    description: "Camuflagem, cosméticos, fantasias e alteração digital."
-  },
-  {
-    id: "intimidation",
-    name: "Intimidação",
-    attr: "cha",
-    category: "Carisma",
-    rating: 0,
-    spec: "",
-    description: "Influência, interrogatório e tortura."
-  },
-  {
-    id: "negotiation",
-    name: "Negociação",
-    attr: "cha",
-    category: "Carisma",
-    rating: 0,
-    spec: "",
-    description: "Barganha, contratos e diplomacia."
-  },
-  {
-    id: "con",
-    name: "Trapaça",
-    attr: "cha",
-    category: "Carisma",
-    rating: 0,
-    spec: "",
-    description: "Trapaça e charlatanismo, atuação, performance e etiqueta."
-  }
-];
-
 export const ATTRIBUTE_SKILL_PRESETS = {
   agi: [
     { name: "Atletismo", desc: "correr, saltar, nadar e acrobacia." },
@@ -468,7 +236,6 @@ export const ATTRIBUTE_SKILL_PRESETS = {
     { name: "Eletrônica", desc: "hardware e software de computadores, reparo de ciberdeck." },
     { name: "Engenharia", desc: "reparo de automóveis, reparo de aeronaves e reparo de embarcações." },
     { name: "Hackear", desc: "hackear computadores e cibercombate." },
-    { name: "Perícias de Conhecimento", desc: "idiomas, conhecimento de interesse e conhecimento profissional." },
     { name: "Rastrear", desc: "rastreio físico, rastreio pela Matriz e perseguição." },
     { name: "Tarefa", desc: "invocar sprites, tecer formas complexas e outras tarefas da Matriz. Apenas tecnomantes. Impossível seu uso destreinado." }
   ],
@@ -556,6 +323,18 @@ export function normalizeCharacterSkills(rawChar) {
     });
   }
 
+  if (!Array.isArray(char.vehicles)) {
+    char.vehicles = [];
+  } else {
+    char.vehicles.forEach(v => {
+      if (v.name === "Novo Veículo" || v.name === "Novo Drone") v.name = "";
+      if (typeof v.armorRating !== "number") v.armorRating = Number(v.armorRating) || 8;
+      if (typeof v.armorDamage !== "number") v.armorDamage = Number(v.armorDamage) || 0;
+      if (!v.pilotMode) v.pilotMode = "ra";
+      if (!Array.isArray(v.weapons)) v.weapons = [];
+    });
+  }
+
   if (Array.isArray(char.contacts)) {
     char.contacts.forEach(c => {
       if (c.name === "Novo Contato") c.name = "";
@@ -579,67 +358,6 @@ export function normalizeCharacterSkills(rawChar) {
 
   return char;
 }
-
-export const SHADOW_AMP_TYPES = [
-  { id: "spell", label: "Feitiço (Spell) [Custo: 1]" },
-  { id: "adept_power", label: "Poder de Adepto [Custo: 1]" },
-  { id: "cyberware", label: "Cibernético (-1.0 ESS) [Custo: 1]" },
-  { id: "bioware", label: "Biônico (-0.5 ESS) [Custo: 2]" },
-  { id: "cyberdeck", label: "Ciberdeck (FW 2, Matriz 8) [Custo: 2]" },
-  { id: "program", label: "Programa / Forma Complexa [Custo: 1]" },
-  { id: "talisman", label: "Talismã (Foco Mágico) [Custo: 1]" },
-  { id: "gear_amp", label: "Equipamento Especial [Custo: 0]" },
-  { id: "creature_power", label: "Poder de Criatura / PDM [Custo: 1]" }
-];
-
-export const SRA_QUALITIES_PRESETS = [
-  // Qualidades positivas
-  { name: "Alto Limiar de Dor", type: "positive", effect: "Não sofre penalidades de dado por dano até a segunda fileira de caixas de dano ser preenchida." },
-  { name: "Ambidestro", type: "positive", effect: "+2 dados ao usar duas armas corpo a corpo." },
-  { name: "Ás da Pilotagem", type: "positive", effect: "+2 dados em testes de Pilotar (Outros)." },
-  { name: "Atleta Natural", type: "positive", effect: "+2 dados para testes de Atletismo." },
-  { name: "Atributo Excepcional (Escolha)", type: "positive", effect: "Aumente seu limite de (Atributo Escolhido) em +1." },
-  { name: "Biocompatibilidade", type: "positive", effect: "Ignora 1 ponto de custo de Essência de Amp das Sombras." },
-  { name: "Brutamontes", type: "positive", effect: "+2 dados em testes de Intimidação." },
-  { name: "Casca-Grossa (Atordoamento)", type: "positive", effect: "+1 no Monitor de Condição de Atordoamento." },
-  { name: "Casca-Grossa (Físico)", type: "positive", effect: "+1 no Monitor de Condição Física." },
-  { name: "Contorcionista", type: "positive", effect: "+2 dados em testes de Arte da Fuga." },
-  { name: "Coragem", type: "positive", effect: "Pode re-rolar 2 dados ao resistir a medo ou intimidação." },
-  { name: "Educação Universitária", type: "positive", effect: "Pode escolher 2 perícias de Conhecimento adicionais." },
-  { name: "Empatia Animal", type: "positive", effect: "+2 dados em qualquer teste envolvendo influenciar ou controlar um animal." },
-  { name: "Encantador de Espíritos", type: "positive", effect: "Ao fazer um Teste de Convocação, pode re-rolar 2 dados." },
-  { name: "Endurecimento Natural", type: "positive", effect: "Reduz dano da Matriz sofrido em 2. (Apenas Tecnomantes)" },
-  { name: "Felino", type: "positive", effect: "+2 dados para testes de Furtividade." },
-  { name: "Indomável (Escolha Perícia)", type: "positive", effect: "Ao atacar com a perícia escolhida, pode re-rolar exatamente 2 dados." },
-  { name: "Língua de Prata", type: "positive", effect: "Pode re-rolar 2 dados em testes de Carisma." },
-  { name: "Olhos de Águia", type: "positive", effect: "+2 dados para testes de Percepção." },
-  { name: "Piloto de Combate", type: "positive", effect: "+2 dados em testes de Pilotar (Outros)." },
-  { name: "Piloto de Rua", type: "positive", effect: "+2 dados em testes de Pilotar (Terrestres)." },
-  { name: "Piloto Nato", type: "positive", effect: "Ao levar veículos ao limite ou realizar manobras difíceis, +2 dados na rolagem." },
-  { name: "Programador Rápido", type: "positive", effect: "+2 dados em testes de Hackear." },
-  { name: "Sorte", type: "positive", effect: "Aumente seu valor de Trunfo em +1." },
-  { name: "Vitalidade", type: "positive", effect: "Todo dano sofrido é reduzido em 1 ponto." },
-  { name: "Vontade de Ferro", type: "positive", effect: "Pode re-rolar 2 dados em testes de Convocação." },
-
-  // Qualidades negativas
-  { name: "Alergia (Especificar)", type: "negative", effect: "Quando afetado por alergia (decisão do Mestre), -4 em todas as rolagens de dados." },
-  { name: "Apego Emocional (Especificar)", type: "negative", effect: "Deve gastar um Ponto de Trama para evitar priorizar o apego acima de qualquer coisa." },
-  { name: "Baixo Limiar de Dor", type: "negative", effect: "Aumente penalidades por dano em 1." },
-  { name: "Bloqueio de Código", type: "negative", effect: "-2 dados para testes de Hackear." },
-  { name: "Desgosto pela Violência", type: "negative", effect: "Ataques do jogador causam 2 de dano a menos." },
-  { name: "Elfo Poser", type: "negative", effect: "Ao fazer testes sociais com/sobre elfos, sempre some um Dado de Falha que não pode rolar uma Brecha." },
-  { name: "Estilo Distinto (Especificar)", type: "negative", effect: "Oposição fica com +2 para reconhecer ou se lembrar de você em testes de Percepção." },
-  { name: "Fobia (Especificar)", type: "negative", effect: "Quando estiver na presença da fonte da fobia (decisão do Mestre), -2 em todas as rolagens de dados." },
-  { name: "Gremlins", type: "negative", effect: "Ao usar itens de alta tecnologia, sempre some um Dado de Falha que não pode rolar uma Brecha." },
-  { name: "Lealdade Teimosa (Escolha Corp)", type: "negative", effect: "-1 dado ao usar um drone/veículo que não seja fabricado pela Corp ou que você não personalizou." },
-  { name: "Mãos Instáveis", type: "negative", effect: "-2 dados em todos os testes de Agilidade." },
-  { name: "Paralisia de Combate", type: "negative", effect: "Aja por último na primeira rodada de qualquer combate (exceto emboscada sua)." },
-  { name: "Paranoia", type: "negative", effect: "Deve re-rolar sucessos (máx. 2) ao fazer testes sociais." },
-  { name: "SINado, Corporativo", type: "negative", effect: "Cidadão corporativo. Seus dados estão disponíveis através do Registro Global de SIN." },
-  { name: "SINado, Criminoso", type: "negative", effect: "Conhecido para as Forças da Lei. Seus dados estão disponíveis através do Registro Global de SIN." },
-  { name: "SINado, Nacional", type: "negative", effect: "Cidadão legal. Seus dados estão disponíveis através do Registro Global de SIN." },
-  { name: "Viciado em Combate", type: "negative", effect: "Deve gastar um Ponto de Trama para evitar usar violência como primeira resposta a qualquer problema." }
-];
 
 export const OFFICIAL_SRA_WEAPONS = [
   // Armas de combate corpo a corpo

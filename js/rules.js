@@ -268,3 +268,106 @@ export function calculateDerivedStats(charData) {
     creationPoints
   };
 }
+
+// Cálculos de Veículos e Drones conforme o livro de regras de Shadowrun: Anarchy
+
+// Reserva de dados para Pilotagem de Veículo ou Drone (Agilidade + Pilotar + RV - ferimentos)
+export function calculateVehiclePilotingPool(charData, vehicle) {
+  if (!vehicle) return { total: 0, skillName: "Pilotar", skillRating: 0, agi: 0, rvBonus: 0, wounds: 0 };
+
+  const agi = getAttributeTotal(charData, "agi");
+  const wounds = calculateWoundPenalty(charData);
+  const isRv = vehicle.pilotMode === "rv";
+  const rvBonus = isRv ? 1 : 0;
+
+  // Identifica se usa Pilotar (Outros) para aéreos/aquáticos ou Pilotar (Terrestres)
+  const isOther = vehicle.handlingSkill === "pilot_other" ||
+    (vehicle.category && (vehicle.category.toLowerCase().includes("aéreo") || vehicle.category.toLowerCase().includes("aquático") || vehicle.category.toLowerCase().includes("outros")));
+
+  const targetSkillName = isOther ? "Pilotar (Outros)" : "Pilotar (Terrestres)";
+  const skills = Array.isArray(charData?.skills) ? charData.skills : [];
+  const foundSkill = skills.find(s => s.name === targetSkillName || s.name.toLowerCase().includes(isOther ? "outros" : "terrestres"));
+
+  const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
+  const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+
+  const total = Math.max(0, agi + skillRating + specBonus + rvBonus + wounds);
+
+  return {
+    skillName: targetSkillName,
+    skillRating,
+    specBonus,
+    agi,
+    rvBonus,
+    wounds,
+    total
+  };
+}
+
+// Defesa do Veículo (Agilidade + Lógica do piloto, +1D se fuseado em RV)
+export function calculateVehicleDefensePool(charData, vehicle) {
+  const agi = getAttributeTotal(charData, "agi");
+  const log = getAttributeTotal(charData, "log");
+  const wounds = calculateWoundPenalty(charData);
+  const isRv = vehicle?.pilotMode === "rv";
+  const rvBonus = isRv ? 1 : 0;
+
+  const total = Math.max(0, agi + log + rvBonus + wounds);
+
+  return {
+    agi,
+    log,
+    rvBonus,
+    wounds,
+    total
+  };
+}
+
+// Disparo de Armas Embarcadas em Veículo ou Drone (Agilidade + Armas de Veículo, +1D se em RV)
+export function calculateVehicleWeaponPool(charData, vehicle) {
+  const agi = getAttributeTotal(charData, "agi");
+  const wounds = calculateWoundPenalty(charData);
+  const isRv = vehicle?.pilotMode === "rv";
+  const rvBonus = isRv ? 1 : 0;
+
+  const skills = Array.isArray(charData?.skills) ? charData.skills : [];
+  const foundSkill = skills.find(s => s.name === "Armas de Veículo" || s.name.toLowerCase().includes("veículo"));
+
+  const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
+  const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+
+  const total = Math.max(0, agi + skillRating + specBonus + rvBonus + wounds);
+
+  return {
+    skillName: "Armas de Veículo",
+    skillRating,
+    specBonus,
+    agi,
+    rvBonus,
+    wounds,
+    total
+  };
+}
+
+// Reparo Técnico de Veículo ou Drone (Lógica + Engenharia)
+export function calculateVehicleRepairPool(charData) {
+  const log = getAttributeTotal(charData, "log");
+  const wounds = calculateWoundPenalty(charData);
+
+  const skills = Array.isArray(charData?.skills) ? charData.skills : [];
+  const foundSkill = skills.find(s => s.name === "Engenharia" || s.name.toLowerCase().includes("engenharia"));
+
+  const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
+  const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+
+  const total = Math.max(0, log + skillRating + specBonus + wounds);
+
+  return {
+    skillName: "Engenharia",
+    skillRating,
+    specBonus,
+    log,
+    wounds,
+    total
+  };
+}

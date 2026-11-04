@@ -166,12 +166,6 @@
     }
   };
 
-  const AWAKENED_TYPES = [
-    { id: "", label: "—" },
-    { id: "awakened", label: "Desperto" },
-    { id: "emerged", label: "Emergido" }
-  ];
-
   const ATTRIBUTES = [
     {
       key: "str",
@@ -225,232 +219,6 @@
     }
   ];
 
-  const DEFAULT_ANARCHY_SKILLS = [
-    // Perícias de Agilidade (AGI)
-    {
-      id: "athletics",
-      name: "Atletismo",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Correr, saltar, nadar e acrobacia."
-    },
-    {
-      id: "firearms",
-      name: "Armas de Fogo",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Pistolas, escopetas, submetralhadoras e fuzis."
-    },
-    {
-      id: "projectiles",
-      name: "Armas de Projéteis",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Arcos, bestas, armas de arremesso e certos ataques de criatura."
-    },
-    {
-      id: "vehicle_weapons",
-      name: "Armas de Veículo",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Armas montadas em veículos, armas montadas em drones e em suportes/tripés fixos."
-    },
-    {
-      id: "heavy_weapons",
-      name: "Armas Pesadas",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Metralhadoras, canhões de assalto, lança-mísseis e lança-granadas."
-    },
-    {
-      id: "escape_artist",
-      name: "Arte da Fuga",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Escapar de amarras e algemas, contorcionismo e despistar perseguidores."
-    },
-    {
-      id: "close_combat",
-      name: "Combate Corpo a Corpo",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Combate armado, combate desarmado e artes marciais."
-    },
-    {
-      id: "stealth",
-      name: "Furtividade",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Esgueirar, empalmar e prestidigitação."
-    },
-    {
-      id: "pilot_other",
-      name: "Pilotar (Outros)",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Barcos, aviões e praticamente qualquer coisa que se mova em algo diferente do chão."
-    },
-    {
-      id: "pilot_ground",
-      name: "Pilotar (Terrestres)",
-      attr: "agi",
-      category: "Agilidade",
-      rating: 0,
-      spec: "",
-      description: "Carros, caminhões, motos e até tanques. Drones com rodas e esteiras também."
-    },
-
-    // Perícias de Vontade (WIL)
-    {
-      id: "conjuring",
-      name: "Convocação",
-      attr: "wil",
-      category: "Vontade",
-      rating: 0,
-      spec: "",
-      description: "Invocação e banimento de espíritos. Apenas magistas. Impossível seu uso destreinado."
-    },
-    {
-      id: "astral_combat",
-      name: "Combate Astral",
-      attr: "wil",
-      category: "Vontade",
-      rating: 0,
-      spec: "",
-      description: "Combate astral/de espíritos. Apenas plano astral. Apenas magistas."
-    },
-    {
-      id: "sorcery",
-      name: "Feitiçaria",
-      attr: "wil",
-      category: "Vontade",
-      rating: 0,
-      spec: "",
-      description: "Conjuração, conjuração ritual, encantação e contramágica. Apenas magistas. Impossível seu uso destreinado."
-    },
-    {
-      id: "survival",
-      name: "Sobrevivência",
-      attr: "wil",
-      category: "Vontade",
-      rating: 0,
-      spec: "",
-      description: "Sobrevivência na natureza, navegação e jejuar."
-    },
-
-    // Perícias de Lógica (LOG)
-    {
-      id: "biotech",
-      name: "Biotecnologia",
-      attr: "log",
-      category: "Lógica",
-      rating: 0,
-      spec: "",
-      description: "Primeiros socorros, medicina e cibertecnologia."
-    },
-    {
-      id: "electronics",
-      name: "Eletrônica",
-      attr: "log",
-      category: "Lógica",
-      rating: 0,
-      spec: "",
-      description: "Hardware e software de computadores, reparo de ciberdeck."
-    },
-    {
-      id: "engineering",
-      name: "Engenharia",
-      attr: "log",
-      category: "Lógica",
-      rating: 0,
-      spec: "",
-      description: "Reparo de automóveis, reparo de aeronaves e reparo de embarcações."
-    },
-    {
-      id: "hacking",
-      name: "Hackear",
-      attr: "log",
-      category: "Lógica",
-      rating: 0,
-      spec: "",
-      description: "Hackear computadores e cibercombate."
-    },
-    {
-      id: "tracking",
-      name: "Rastrear",
-      attr: "log",
-      category: "Lógica",
-      rating: 0,
-      spec: "",
-      description: "Rastreio físico, rastreio pela Matriz e perseguição."
-    },
-    {
-      id: "tasking",
-      name: "Tarefa",
-      attr: "log",
-      category: "Lógica",
-      rating: 0,
-      spec: "",
-      description: "Invocar sprites, tecer formas complexas e tarefas da Matriz. Apenas tecnomantes. Impossível seu uso destreinado."
-    },
-
-    // Perícias de Carisma (CHA)
-    {
-      id: "disguise",
-      name: "Disfarce",
-      attr: "cha",
-      category: "Carisma",
-      rating: 0,
-      spec: "",
-      description: "Camuflagem, cosméticos, fantasias e alteração digital."
-    },
-    {
-      id: "intimidation",
-      name: "Intimidação",
-      attr: "cha",
-      category: "Carisma",
-      rating: 0,
-      spec: "",
-      description: "Influência, interrogatório e tortura."
-    },
-    {
-      id: "negotiation",
-      name: "Negociação",
-      attr: "cha",
-      category: "Carisma",
-      rating: 0,
-      spec: "",
-      description: "Barganha, contratos e diplomacia."
-    },
-    {
-      id: "con",
-      name: "Trapaça",
-      attr: "cha",
-      category: "Carisma",
-      rating: 0,
-      spec: "",
-      description: "Trapaça e charlatanismo, atuação, performance e etiqueta."
-    }
-  ];
-
   const ATTRIBUTE_SKILL_PRESETS = {
     agi: [
       { name: "Atletismo", desc: "correr, saltar, nadar e acrobacia." },
@@ -476,7 +244,6 @@
       { name: "Eletrônica", desc: "hardware e software de computadores, reparo de ciberdeck." },
       { name: "Engenharia", desc: "reparo de automóveis, reparo de aeronaves e reparo de embarcações." },
       { name: "Hackear", desc: "hackear computadores e cibercombate." },
-      { name: "Perícias de Conhecimento", desc: "idiomas, conhecimento de interesse e conhecimento profissional." },
       { name: "Rastrear", desc: "rastreio físico, rastreio pela Matriz e perseguição." },
       { name: "Tarefa", desc: "invocar sprites, tecer formas complexas e outras tarefas da Matriz. Apenas tecnomantes. Impossível seu uso destreinado." }
     ],
@@ -564,6 +331,18 @@
       });
     }
 
+    if (!Array.isArray(char.vehicles)) {
+      char.vehicles = [];
+    } else {
+      char.vehicles.forEach(v => {
+        if (v.name === "Novo Veículo" || v.name === "Novo Drone") v.name = "";
+        if (typeof v.armorRating !== "number") v.armorRating = Number(v.armorRating) || 8;
+        if (typeof v.armorDamage !== "number") v.armorDamage = Number(v.armorDamage) || 0;
+        if (!v.pilotMode) v.pilotMode = "ra";
+        if (!Array.isArray(v.weapons)) v.weapons = [];
+      });
+    }
+
     if (Array.isArray(char.contacts)) {
       char.contacts.forEach(c => {
         if (c.name === "Novo Contato") c.name = "";
@@ -587,67 +366,6 @@
 
     return char;
   }
-
-  const SHADOW_AMP_TYPES = [
-    { id: "spell", label: "Feitiço (Spell) [Custo: 1]" },
-    { id: "adept_power", label: "Poder de Adepto [Custo: 1]" },
-    { id: "cyberware", label: "Cibernético (-1.0 ESS) [Custo: 1]" },
-    { id: "bioware", label: "Biônico (-0.5 ESS) [Custo: 2]" },
-    { id: "cyberdeck", label: "Ciberdeck (FW 2, Matriz 8) [Custo: 2]" },
-    { id: "program", label: "Programa / Forma Complexa [Custo: 1]" },
-    { id: "talisman", label: "Talismã (Foco Mágico) [Custo: 1]" },
-    { id: "gear_amp", label: "Equipamento Especial [Custo: 0]" },
-    { id: "creature_power", label: "Poder de Criatura / PDM [Custo: 1]" }
-  ];
-
-  const SRA_QUALITIES_PRESETS = [
-    // Qualidades positivas
-    { name: "Alto Limiar de Dor", type: "positive", effect: "Não sofre penalidades de dado por dano até a segunda fileira de caixas de dano ser preenchida." },
-    { name: "Ambidestro", type: "positive", effect: "+2 dados ao usar duas armas corpo a corpo." },
-    { name: "Ás da Pilotagem", type: "positive", effect: "+2 dados em testes de Pilotar (Outros)." },
-    { name: "Atleta Natural", type: "positive", effect: "+2 dados para testes de Atletismo." },
-    { name: "Atributo Excepcional (Escolha)", type: "positive", effect: "Aumente seu limite de (Atributo Escolhido) em +1." },
-    { name: "Biocompatibilidade", type: "positive", effect: "Ignora 1 ponto de custo de Essência de Amp das Sombras." },
-    { name: "Brutamontes", type: "positive", effect: "+2 dados em testes de Intimidação." },
-    { name: "Casca-Grossa (Atordoamento)", type: "positive", effect: "+1 no Monitor de Condição de Atordoamento." },
-    { name: "Casca-Grossa (Físico)", type: "positive", effect: "+1 no Monitor de Condição Física." },
-    { name: "Contorcionista", type: "positive", effect: "+2 dados em testes de Arte da Fuga." },
-    { name: "Coragem", type: "positive", effect: "Pode re-rolar 2 dados ao resistir a medo ou intimidação." },
-    { name: "Educação Universitária", type: "positive", effect: "Pode escolher 2 perícias de Conhecimento adicionais." },
-    { name: "Empatia Animal", type: "positive", effect: "+2 dados em qualquer teste envolvendo influenciar ou controlar um animal." },
-    { name: "Encantador de Espíritos", type: "positive", effect: "Ao fazer um Teste de Convocação, pode re-rolar 2 dados." },
-    { name: "Endurecimento Natural", type: "positive", effect: "Reduz dano da Matriz sofrido em 2. (Apenas Tecnomantes)" },
-    { name: "Felino", type: "positive", effect: "+2 dados para testes de Furtividade." },
-    { name: "Indomável (Escolha Perícia)", type: "positive", effect: "Ao atacar com a perícia escolhida, pode re-rolar exatamente 2 dados." },
-    { name: "Língua de Prata", type: "positive", effect: "Pode re-rolar 2 dados em testes de Carisma." },
-    { name: "Olhos de Águia", type: "positive", effect: "+2 dados para testes de Percepção." },
-    { name: "Piloto de Combate", type: "positive", effect: "+2 dados em testes de Pilotar (Outros)." },
-    { name: "Piloto de Rua", type: "positive", effect: "+2 dados em testes de Pilotar (Terrestres)." },
-    { name: "Piloto Nato", type: "positive", effect: "Ao levar veículos ao limite ou realizar manobras difíceis, +2 dados na rolagem." },
-    { name: "Programador Rápido", type: "positive", effect: "+2 dados em testes de Hackear." },
-    { name: "Sorte", type: "positive", effect: "Aumente seu valor de Trunfo em +1." },
-    { name: "Vitalidade", type: "positive", effect: "Todo dano sofrido é reduzido em 1 ponto." },
-    { name: "Vontade de Ferro", type: "positive", effect: "Pode re-rolar 2 dados em testes de Convocação." },
-
-    // Qualidades negativas
-    { name: "Alergia (Especificar)", type: "negative", effect: "Quando afetado por alergia (decisão do Mestre), -4 em todas as rolagens de dados." },
-    { name: "Apego Emocional (Especificar)", type: "negative", effect: "Deve gastar um Ponto de Trama para evitar priorizar o apego acima de qualquer coisa." },
-    { name: "Baixo Limiar de Dor", type: "negative", effect: "Aumente penalidades por dano em 1." },
-    { name: "Bloqueio de Código", type: "negative", effect: "-2 dados para testes de Hackear." },
-    { name: "Desgosto pela Violência", type: "negative", effect: "Ataques do jogador causam 2 de dano a menos." },
-    { name: "Elfo Poser", type: "negative", effect: "Ao fazer testes sociais com/sobre elfos, sempre some um Dado de Falha que não pode rolar uma Brecha." },
-    { name: "Estilo Distinto (Especificar)", type: "negative", effect: "Oposição fica com +2 para reconhecer ou se lembrar de você em testes de Percepção." },
-    { name: "Fobia (Especificar)", type: "negative", effect: "Quando estiver na presença da fonte da fobia (decisão do Mestre), -2 em todas as rolagens de dados." },
-    { name: "Gremlins", type: "negative", effect: "Ao usar itens de alta tecnologia, sempre some um Dado de Falha que não pode rolar uma Brecha." },
-    { name: "Lealdade Teimosa (Escolha Corp)", type: "negative", effect: "-1 dado ao usar um drone/veículo que não seja fabricado pela Corp ou que você não personalizou." },
-    { name: "Mãos Instáveis", type: "negative", effect: "-2 dados em todos os testes de Agilidade." },
-    { name: "Paralisia de Combate", type: "negative", effect: "Aja por último na primeira rodada de qualquer combate (exceto emboscada sua)." },
-    { name: "Paranoia", type: "negative", effect: "Deve re-rolar sucessos (máx. 2) ao fazer testes sociais." },
-    { name: "SINado, Corporativo", type: "negative", effect: "Cidadão corporativo. Seus dados estão disponíveis através do Registro Global de SIN." },
-    { name: "SINado, Criminoso", type: "negative", effect: "Conhecido para as Forças da Lei. Seus dados estão disponíveis através do Registro Global de SIN." },
-    { name: "SINado, Nacional", type: "negative", effect: "Cidadão legal. Seus dados estão disponíveis através do Registro Global de SIN." },
-    { name: "Viciado em Combate", type: "negative", effect: "Deve gastar um Ponto de Trama para evitar usar violência como primeira resposta a qualquer problema." }
-  ];
 
   const OFFICIAL_SRA_WEAPONS = [
     // Armas de combate corpo a corpo
@@ -1013,6 +731,109 @@
       mentalDefense,
       matrixDefense,
       creationPoints
+    };
+  }
+
+  // Cálculos de Veículos e Drones conforme o livro de regras de Shadowrun: Anarchy
+
+  // Reserva de dados para Pilotagem de Veículo ou Drone (Agilidade + Pilotar + RV - ferimentos)
+  function calculateVehiclePilotingPool(charData, vehicle) {
+    if (!vehicle) return { total: 0, skillName: "Pilotar", skillRating: 0, agi: 0, rvBonus: 0, wounds: 0 };
+
+    const agi = getAttributeTotal(charData, "agi");
+    const wounds = calculateWoundPenalty(charData);
+    const isRv = vehicle.pilotMode === "rv";
+    const rvBonus = isRv ? 1 : 0;
+
+    // Identifica se usa Pilotar (Outros) para aéreos/aquáticos ou Pilotar (Terrestres)
+    const isOther = vehicle.handlingSkill === "pilot_other" ||
+      (vehicle.category && (vehicle.category.toLowerCase().includes("aéreo") || vehicle.category.toLowerCase().includes("aquático") || vehicle.category.toLowerCase().includes("outros")));
+
+    const targetSkillName = isOther ? "Pilotar (Outros)" : "Pilotar (Terrestres)";
+    const skills = Array.isArray(charData?.skills) ? charData.skills : [];
+    const foundSkill = skills.find(s => s.name === targetSkillName || s.name.toLowerCase().includes(isOther ? "outros" : "terrestres"));
+
+    const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
+    const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+
+    const total = Math.max(0, agi + skillRating + specBonus + rvBonus + wounds);
+
+    return {
+      skillName: targetSkillName,
+      skillRating,
+      specBonus,
+      agi,
+      rvBonus,
+      wounds,
+      total
+    };
+  }
+
+  // Defesa do Veículo (Agilidade + Lógica do piloto, +1D se fuseado em RV)
+  function calculateVehicleDefensePool(charData, vehicle) {
+    const agi = getAttributeTotal(charData, "agi");
+    const log = getAttributeTotal(charData, "log");
+    const wounds = calculateWoundPenalty(charData);
+    const isRv = vehicle?.pilotMode === "rv";
+    const rvBonus = isRv ? 1 : 0;
+
+    const total = Math.max(0, agi + log + rvBonus + wounds);
+
+    return {
+      agi,
+      log,
+      rvBonus,
+      wounds,
+      total
+    };
+  }
+
+  // Disparo de Armas Embarcadas em Veículo ou Drone (Agilidade + Armas de Veículo, +1D se em RV)
+  function calculateVehicleWeaponPool(charData, vehicle) {
+    const agi = getAttributeTotal(charData, "agi");
+    const wounds = calculateWoundPenalty(charData);
+    const isRv = vehicle?.pilotMode === "rv";
+    const rvBonus = isRv ? 1 : 0;
+
+    const skills = Array.isArray(charData?.skills) ? charData.skills : [];
+    const foundSkill = skills.find(s => s.name === "Armas de Veículo" || s.name.toLowerCase().includes("veículo"));
+
+    const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
+    const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+
+    const total = Math.max(0, agi + skillRating + specBonus + rvBonus + wounds);
+
+    return {
+      skillName: "Armas de Veículo",
+      skillRating,
+      specBonus,
+      agi,
+      rvBonus,
+      wounds,
+      total
+    };
+  }
+
+  // Reparo Técnico de Veículo ou Drone (Lógica + Engenharia)
+  function calculateVehicleRepairPool(charData) {
+    const log = getAttributeTotal(charData, "log");
+    const wounds = calculateWoundPenalty(charData);
+
+    const skills = Array.isArray(charData?.skills) ? charData.skills : [];
+    const foundSkill = skills.find(s => s.name === "Engenharia" || s.name.toLowerCase().includes("engenharia"));
+
+    const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
+    const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+
+    const total = Math.max(0, log + skillRating + specBonus + wounds);
+
+    return {
+      skillName: "Engenharia",
+      skillRating,
+      specBonus,
+      log,
+      wounds,
+      total
     };
   }
 
@@ -2468,7 +2289,7 @@
               <strong style="color: var(--term-green); font-size: 1.15rem; font-family: var(--font-heading); letter-spacing: 1px;">${escapeHtml(alias.toUpperCase())}</strong>
             </div>
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">💾 SALVAR AGORA</button>
+              <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">[▣] SALVAR AGORA</button>
             </div>
           </div>
           <div class="active-sheet-stats">
@@ -2649,8 +2470,11 @@
     // Shadow Amps e Essência
     renderShadowAmpsTab(char, derived);
 
-    // Equipamentos e veículos
+    // Equipamentos e inventário
     renderGearTab(char);
+
+    // Veículos e drones da frota
+    renderVehiclesTab(char, derived);
 
     // Contatos e qualidades
     renderContactsTab(char);
@@ -3515,6 +3339,241 @@
     }
   }
 
+
+  // Renderização da frota de Veículos e Drones operacionais
+  function renderVehiclesTab(char, derived) {
+    const container = document.getElementById("vehicles-list-container");
+    const countBadge = document.getElementById("badge-vehicles-count");
+    const vehicles = char?.vehicles || [];
+
+    if (countBadge) {
+      countBadge.textContent = vehicles.length;
+    }
+
+    if (!container) return;
+
+    const activeEl = document.activeElement;
+    const isEditingText = container.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT");
+    if (isEditingText && container.querySelectorAll(".vehicle-tactical-card").length === vehicles.length) {
+      return;
+    }
+
+    if (vehicles.length === 0) {
+      container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// HANGAR DE VEÍCULOS & DRONES VAZIO</div>`;
+      return;
+    }
+
+    container.innerHTML = vehicles.map((veh, idx) => {
+      const isRv = veh.pilotMode === "rv";
+      const armorMax = Math.max(1, Number(veh.armorRating) || 8);
+      const armorDmg = Math.max(0, Number(veh.armorDamage) || 0);
+      const isDrone = veh.type === "drone";
+      const isPilotOther = veh.handlingSkill === "pilot_other";
+
+      // Cálculo das reservas de dados baseado nas regras oficiais
+      const pilotingData = calculateVehiclePilotingPool(char, veh);
+      const defenseData = calculateVehicleDefensePool(char, veh);
+      const repairData = calculateVehicleRepairPool(char);
+
+      // Gera caixas de blindagem do veículo em tripletos
+      let armorTripletsHtml = "";
+      let currentTriplet = "";
+      for (let b = 1; b <= armorMax; b++) {
+        const isMarked = b <= armorDmg;
+        currentTriplet += `
+          <div 
+            class="track-cell armor-cell vehicle-armor-cell ${isMarked ? "marked" : ""}" 
+            data-track="vehicle-armor" 
+            data-veh-index="${idx}" 
+            data-index="${b}"
+            title="Caixa ${b} de blindagem (Clique para marcar/remover dano)"
+          >
+            <span>${b}</span>
+          </div>
+        `;
+        if (b % 3 === 0 || b === armorMax) {
+          armorTripletsHtml += `<div class="track-triplet">${currentTriplet}</div>`;
+          currentTriplet = "";
+        }
+      }
+
+      // Status da armadura do veículo
+      let statusPillClass = "pill-status-ok";
+      let statusPillText = "ÍNTEGRA";
+      if (armorDmg >= armorMax) {
+        statusPillClass = "pill-status-danger";
+        statusPillText = "PERDA TOTAL / DESATIVADO";
+      } else if (armorDmg > 0) {
+        statusPillClass = "pill-status-warn";
+        statusPillText = `AVARIADA (-${armorDmg} / ${armorMax})`;
+      }
+
+      // Armas embarcadas instaladas no chassi
+      const weapons = Array.isArray(veh.weapons) ? veh.weapons : [];
+      const weaponsHtml = weapons.map((w, wIdx) => {
+        const weaponPoolData = calculateVehicleWeaponPool(char, veh);
+        return `
+          <div class="vehicle-mounted-weapon-row" style="display: flex; gap: 0.5rem; align-items: center; background: rgba(0,0,0,0.25); padding: 0.4rem 0.6rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); margin-bottom: 0.4rem; flex-wrap: wrap;">
+            <div style="flex: 2; min-width: 140px;">
+              <input type="text" class="field-input veh-wep-name" data-veh-index="${idx}" data-wep-index="${wIdx}" value="${escapeHtml(w.name || "")}" placeholder="Nome do armamento montado..." style="font-weight: 700; color: var(--term-green); font-size: 0.8rem;" />
+            </div>
+            <div style="width: 75px;">
+              <input type="text" class="field-input field-input-mono veh-wep-dmg" data-veh-index="${idx}" data-wep-index="${wIdx}" value="${escapeHtml(w.damage || "")}" placeholder="Dano (8F)" style="font-size: 0.78rem; text-align: center;" />
+            </div>
+            <div style="flex: 2; min-width: 130px;">
+              <input type="text" class="field-input veh-wep-range" data-veh-index="${idx}" data-wep-index="${wIdx}" value="${escapeHtml(w.range || "")}" placeholder="Alcance (Perto/Afastado/Distante)" style="font-size: 0.78rem;" />
+            </div>
+            <div style="display: flex; gap: 0.35rem; align-items: center;">
+              <button type="button" class="btn-term btn-term-primary btn-term-sm btn-roll-veh-weapon" data-veh-index="${idx}" data-wep-index="${wIdx}" data-pool="${weaponPoolData.total}" title="Disparar arma embarcada usando Armas de Veículo">
+                ROLAR (${weaponPoolData.total}d6)
+              </button>
+              <button type="button" class="btn-term btn-term-danger btn-term-sm btn-remove-veh-weapon" data-veh-index="${idx}" data-wep-index="${wIdx}" title="Desacoplar arma">✕</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="vehicle-tactical-card bracket-box ${isRv ? "is-jumped-in" : ""}" data-index="${idx}" style="margin-bottom: 1.25rem;">
+          <!-- Cabeçalho do Veículo / Drone -->
+          <div class="vehicle-card-topbar" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-panel);">
+            <div style="display: flex; align-items: center; gap: 0.6rem; flex: 1; min-width: 250px;">
+              <span class="sys-tag" style="color: ${isDrone ? "var(--term-cyan)" : "var(--term-green)"}; font-weight: 700;">
+                ${isDrone ? "DRONE // 00" + (idx + 1) : "VEÍCULO // 00" + (idx + 1)}
+              </span>
+              <input type="text" class="field-input veh-name-input" data-index="${idx}" value="${escapeHtml(veh.name || "")}" placeholder="Modelo do Veículo / Drone..." style="font-weight: 700; color: ${isRv ? "var(--term-cyan)" : "var(--term-green)"}; font-size: 0.95rem; flex: 1;" />
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <!-- Alternador de Modo de Pilotagem: RA Manual vs RV Fuseado (+1D) -->
+              <button type="button" class="btn-pilot-mode ${isRv ? "mode-rv is-active" : "mode-ra"}" data-index="${idx}" title="Alternar entre Controle Manual/RA e RV Fuseado (Jumped In)">
+                ${isRv ? ">> RV: FUSEADO (+1D)" : "[RA] MANUAL"}
+              </button>
+              <button type="button" class="btn-term btn-term-danger btn-term-sm btn-remove-vehicle" data-index="${idx}" title="Excluir veículo da frota">
+                ✕ EXCLUIR
+              </button>
+            </div>
+          </div>
+
+          <!-- Linha de Categoria, Perícia e Tipo Operacional -->
+          <div class="vehicle-specs-row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 0.85rem;">
+            <div>
+              <div class="field-label" style="font-size: 0.65rem;">CATEGORIA / CHASSI</div>
+              <input type="text" class="field-input veh-cat-input" data-index="${idx}" value="${escapeHtml(veh.category || "")}" placeholder="Ex: Terrestre / Sedã, Drone Aéreo..." style="font-size: 0.82rem;" />
+            </div>
+            <div>
+              <div class="field-label" style="font-size: 0.65rem;">PERÍCIA DE PILOTAGEM</div>
+              <select class="field-input veh-skill-select" data-index="${idx}" style="display: none;">
+                <option value="pilot_ground" ${!isPilotOther ? "selected" : ""}>Pilotar (Terrestres) [AGI]</option>
+                <option value="pilot_other" ${isPilotOther ? "selected" : ""}>Pilotar (Outros: Aéreos/Aquáticos) [AGI]</option>
+              </select>
+              <div class="cyber-select-custom veh-select-custom">
+                <button type="button" class="cyber-select-trigger" aria-haspopup="listbox" aria-expanded="false" title="Selecionar perícia de pilotagem" style="font-size: 0.82rem;">
+                  <span class="cyber-select-label">${isPilotOther ? "Pilotar (Outros: Aéreos/Aquáticos) [AGI]" : "Pilotar (Terrestres) [AGI]"}</span>
+                  <span class="cyber-select-arrow">▾</span>
+                </button>
+                <div class="cyber-select-menu" role="listbox">
+                  <div class="cyber-select-option ${!isPilotOther ? "is-selected" : ""}" role="option" data-value="pilot_ground" aria-selected="${!isPilotOther}">
+                    <span class="opt-text">Pilotar (Terrestres) [AGI]</span>
+                    <span class="opt-check">✓</span>
+                  </div>
+                  <div class="cyber-select-option ${isPilotOther ? "is-selected" : ""}" role="option" data-value="pilot_other" aria-selected="${isPilotOther}">
+                    <span class="opt-text">Pilotar (Outros: Aéreos/Aquáticos) [AGI]</span>
+                    <span class="opt-check">✓</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="field-label" style="font-size: 0.65rem;">TIPO OPERACIONAL</div>
+              <select class="field-input veh-type-select" data-index="${idx}" style="display: none;">
+                <option value="vehicle" ${!isDrone ? "selected" : ""}>Veículo Tripulado</option>
+                <option value="drone" ${isDrone ? "selected" : ""}>Drone Autônomo / Rigger</option>
+              </select>
+              <div class="cyber-select-custom veh-select-custom">
+                <button type="button" class="cyber-select-trigger" aria-haspopup="listbox" aria-expanded="false" title="Selecionar tipo operacional" style="font-size: 0.82rem;">
+                  <span class="cyber-select-label">${isDrone ? "Drone Autônomo / Rigger" : "Veículo Tripulado"}</span>
+                  <span class="cyber-select-arrow">▾</span>
+                </button>
+                <div class="cyber-select-menu" role="listbox">
+                  <div class="cyber-select-option ${!isDrone ? "is-selected" : ""}" role="option" data-value="vehicle" aria-selected="${!isDrone}">
+                    <span class="opt-text">Veículo Tripulado</span>
+                    <span class="opt-check">✓</span>
+                  </div>
+                  <div class="cyber-select-option ${isDrone ? "is-selected" : ""}" role="option" data-value="drone" aria-selected="${isDrone}">
+                    <span class="opt-text">Drone Autônomo / Rigger</span>
+                    <span class="opt-check">✓</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Painel de Rolagens Rápidas do Veículo -->
+          <div class="vehicle-tactical-rolls" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.85rem; padding: 0.5rem 0.65rem; background: var(--bg-elevated); border: 1px solid var(--border-panel); border-radius: var(--radius-xs);">
+            <button type="button" class="btn-term btn-term-primary btn-term-sm btn-roll-veh-pilot" data-index="${idx}" data-pool="${pilotingData.total}" title="Rolar teste de manobra de pilotagem">
+              <span style="margin-right: 3px;">⚄</span> ROLAR PILOTAGEM (${pilotingData.total}d6)
+            </button>
+            <button type="button" class="btn-term btn-term-sm btn-roll-veh-defense" data-index="${idx}" data-pool="${defenseData.total}" title="Rolar teste de defesa veicular (Agilidade + Lógica)">
+              <span style="margin-right: 3px;">🛡</span> DEFESA VEICULAR (${defenseData.total}d6)
+            </button>
+            <button type="button" class="btn-term btn-term-sm btn-roll-veh-repair" data-index="${idx}" data-pool="${repairData.total}" title="Rolar teste de reparo técnico (Lógica + Engenharia)">
+              <span style="margin-right: 3px;">⚙</span> REPARAR (${repairData.total}d6)
+            </button>
+            ${isRv ? `<span class="sys-tag" style="color: var(--term-cyan); margin-left: auto; font-size: 0.65rem; font-weight: 700;">+1D RV ATIVO</span>` : ""}
+          </div>
+
+          <!-- Monitor de Armadura do Veículo (Armor Track) -->
+          <div class="vehicle-armor-section" style="margin-bottom: 0.85rem; padding: 0.65rem 0.8rem; background: rgba(0,0,0,0.22); border: 1px solid var(--border-panel); border-radius: var(--radius-xs);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.5rem;">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="field-label" style="margin: 0; font-size: 0.72rem; font-weight: 700; color: var(--text-bright);">BLINDAGEM DO VEÍCULO</span>
+                <div style="display: flex; align-items: center; gap: 0.35rem;">
+                  <span style="font-size: 0.68rem; color: var(--text-muted); font-family: var(--font-mono);">MÁX:</span>
+                  <input type="number" min="1" max="40" class="field-input field-input-mono veh-armor-max-input" data-index="${idx}" value="${armorMax}" style="width: 52px; padding: 0.15rem 0.35rem; font-size: 0.78rem; text-align: center;" />
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.6rem;">
+                <span class="sys-tag" style="color: var(--term-green); font-family: var(--font-mono); font-size: 0.72rem;">${armorDmg} / ${armorMax}</span>
+                <span class="condition-status-pill ${statusPillClass}">${statusPillText}</span>
+              </div>
+            </div>
+
+            <div class="track-triplets-wrapper" style="margin-bottom: 0.45rem;">
+              ${armorTripletsHtml}
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+              <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--text-dim);">Clique em qualquer caixa para marcar dano.</span>
+              <div class="track-quick-actions">
+                <button type="button" class="btn-track-action btn-veh-armor-inc" data-veh-index="${idx}">+1 Dano</button>
+                <button type="button" class="btn-track-action btn-veh-armor-dec" data-veh-index="${idx}">-1 Dano</button>
+                <button type="button" class="btn-track-action btn-veh-armor-clear" data-veh-index="${idx}">Restaurar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Armamento Embarcado -->
+          <div class="vehicle-weapons-section" style="margin-bottom: 0.85rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+              <div class="field-label" style="margin: 0; font-size: 0.68rem; color: var(--term-green);">ARMAMENTO EMBARCADO & TORRETAS</div>
+              <button type="button" class="btn-term btn-term-sm btn-add-veh-weapon" data-veh-index="${idx}" title="Acoplar nova arma ao chassi">+ ACOPLAR ARMA</button>
+            </div>
+            <div class="vehicle-weapons-container">
+              ${weaponsHtml.length > 0 ? weaponsHtml : `<div style="font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-dim); padding: 0.35rem 0;">// Nenhuma arma montada neste chassi.</div>`}
+            </div>
+          </div>
+
+          <!-- Modificações, Sensores e Notas -->
+          <div>
+            <div class="field-label" style="font-size: 0.65rem;">MODIFICAÇÕES, SENSORES & ESPECIFICAÇÕES</div>
+            <textarea class="field-input veh-notes-input" data-index="${idx}" placeholder="Acessórios instalados, sensores térmicos, fuso de controle, blindagem especial, etc..." style="min-height: 52px; font-size: 0.8rem; line-height: 1.4;">${escapeHtml(veh.notes || "")}</textarea>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
   function renderNotesTab(char) {
     const notesEl = document.getElementById("char-notes");
     if (notesEl && document.activeElement !== notesEl) {
@@ -3674,6 +3733,9 @@
 
   function bootTerminal() {
     try {
+      // Define o título da aba no navegador dinamicamente para não gerar prévias indesejadas em links
+      document.title = "Terminal Clandestino de Gerenciamento de Runner — Shadowrun: Anarchy";
+
       // Aplica o tema imediatamente para evitar piscar cores incorretas
       currentThemeConfig = loadSavedTheme();
       updateRainThemeColors(currentThemeConfig.id, currentThemeConfig.customHex);
@@ -3772,6 +3834,8 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
+
+
 
     closeSidebarBtn?.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -4350,8 +4414,13 @@
       });
     });
 
+    const dropdownMobileBackdrop = document.getElementById("dropdown-mobile-backdrop");
+
     // Fecha todos os menus dropdowns abertos
     function closeAllDropdowns(exceptEl = null) {
+      if (dropdownMobileBackdrop) {
+        dropdownMobileBackdrop.classList.remove("active");
+      }
       document.querySelectorAll(".skills-category-header.is-dropdown-open").forEach(h => {
         if (!exceptEl || !h.contains(exceptEl)) h.classList.remove("is-dropdown-open");
       });
@@ -4364,9 +4433,9 @@
       });
     }
 
-    // Cliques fora fecham menus suspensos
+    // Cliques no fundo escuro mobile ou fora fecham menus suspensos
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".cyber-dropdown") && !e.target.closest(".cyber-select-custom")) {
+      if (e.target === dropdownMobileBackdrop || (!e.target.closest(".cyber-dropdown") && !e.target.closest(".cyber-select-custom"))) {
         closeAllDropdowns();
       }
     });
@@ -4382,6 +4451,32 @@
     mainDeck.addEventListener("click", (e) => {
       const target = e.target;
 
+      // Alternância das sub-abas internas da aba de Carga (Arsenal, Amps, Itens, Veículos)
+      const gearSubtabBtn = target.closest(".gear-subtab-btn");
+      if (gearSubtabBtn) {
+        e.preventDefault();
+        const subtab = gearSubtabBtn.getAttribute("data-subtab") || "all";
+        document.querySelectorAll(".gear-subtab-btn").forEach(b => {
+          b.classList.toggle("active", b === gearSubtabBtn);
+        });
+        const gearPanels = {
+          weapons: document.getElementById("panel-gear-weapons"),
+          amps: document.getElementById("panel-gear-amps"),
+          items: document.getElementById("panel-gear-items"),
+          vehicles: document.getElementById("panel-gear-vehicles")
+        };
+        Object.entries(gearPanels).forEach(([key, panel]) => {
+          if (!panel) return;
+          if (subtab === "all" || subtab === key) {
+            panel.style.display = "";
+          } else {
+            panel.style.display = "none";
+          }
+        });
+        playTacticalSound("tick");
+        return;
+      }
+
       // Toggle e seleção dos dropdowns estilizados (Perícias)
       const skillTrigger = target.closest(".skill-picker-trigger");
       if (skillTrigger) {
@@ -4394,6 +4489,9 @@
         dropdown.classList.toggle("is-open", !wasOpen);
         if (catHeader) catHeader.classList.toggle("is-dropdown-open", !wasOpen);
         skillTrigger.setAttribute("aria-expanded", String(!wasOpen));
+        if (!wasOpen && dropdownMobileBackdrop && window.innerWidth <= 680) {
+          dropdownMobileBackdrop.classList.add("active");
+        }
         return;
       }
 
@@ -4489,6 +4587,9 @@
         closeAllDropdowns(customSelect);
         customSelect.classList.toggle("is-open", !wasOpen);
         selectTrigger.setAttribute("aria-expanded", String(!wasOpen));
+        if (!wasOpen && dropdownMobileBackdrop && window.innerWidth <= 680) {
+          dropdownMobileBackdrop.classList.add("active");
+        }
         return;
       }
 
@@ -4515,7 +4616,25 @@
         return;
       }
 
-      // Clique nas caixas de dano
+      // Clique nas caixas de blindagem do veículo ou drone
+      const vehArmorCell = target.closest(".vehicle-armor-cell");
+      if (vehArmorCell) {
+        e.preventDefault();
+        const vehIdx = parseInt(vehArmorCell.getAttribute("data-veh-index"), 10);
+        const cellIdx = parseInt(vehArmorCell.getAttribute("data-index"), 10);
+        if (!isNaN(vehIdx) && !isNaN(cellIdx)) {
+          store.update(char => {
+            if (char.vehicles?.[vehIdx]) {
+              const current = Number(char.vehicles[vehIdx].armorDamage) || 0;
+              char.vehicles[vehIdx].armorDamage = (current === cellIdx) ? (cellIdx - 1) : cellIdx;
+            }
+          });
+          playTacticalSound("tick");
+        }
+        return;
+      }
+
+      // Clique nas caixas de dano do personagem (Físico, Atordoamento, Armadura)
       const cell = target.closest(".track-cell");
       if (cell) {
         const track = cell.getAttribute("data-track");
@@ -4634,6 +4753,207 @@
       if (target.classList.contains("btn-remove-weapon")) {
         const idx = parseInt(target.getAttribute("data-index"), 10);
         store.update(char => char.weapons?.splice(idx, 1));
+        return;
+      }
+
+      // --- Interações da Frota de Veículos e Drones ---
+
+      // Adicionar veículo ou drone personalizado
+      if (target.id === "btn-add-vehicle-custom" || target.closest("#btn-add-vehicle-custom")) {
+        e.preventDefault();
+        const newVeh = {
+          id: `veh_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+          name: "Novo Veículo",
+          type: "vehicle",
+          category: "Terrestre / Utilitário",
+          handlingSkill: "pilot_ground",
+          armorRating: 8,
+          armorDamage: 0,
+          pilotMode: "ra",
+          weapons: [],
+          notes: ""
+        };
+        store.update(char => {
+          if (!Array.isArray(char.vehicles)) char.vehicles = [];
+          char.vehicles.push(newVeh);
+        });
+        showToast("Novo chassi registrado na frota!", "info");
+        playTacticalSound("tick");
+        return;
+      }
+
+      // Excluir veículo ou drone
+      const removeVehBtn = target.closest(".btn-remove-vehicle");
+      if (removeVehBtn) {
+        e.preventDefault();
+        const idx = parseInt(removeVehBtn.getAttribute("data-index"), 10);
+        if (!isNaN(idx)) {
+          store.update(char => {
+            if (Array.isArray(char.vehicles)) {
+              char.vehicles.splice(idx, 1);
+            }
+          });
+          showToast("Veículo removido da frota.", "info");
+        }
+        return;
+      }
+
+      // Alternar modo de pilotagem: Realidade Aumentada (RA) vs RV Fuseado (Jumped In)
+      const pilotModeBtn = target.closest(".btn-pilot-mode");
+      if (pilotModeBtn) {
+        e.preventDefault();
+        const idx = parseInt(pilotModeBtn.getAttribute("data-index"), 10);
+        if (!isNaN(idx)) {
+          let newMode = "ra";
+          store.update(char => {
+            if (char.vehicles?.[idx]) {
+              newMode = char.vehicles[idx].pilotMode === "rv" ? "ra" : "rv";
+              char.vehicles[idx].pilotMode = newMode;
+            }
+          });
+          playTacticalSound("tick");
+          showToast(newMode === "rv" ? ">> Modo RV Fuseado ativado (+1D em todos os testes)!" : "[RA] Modo RA Manual ativo.", "info");
+        }
+        return;
+      }
+
+
+
+      // Ações rápidas de blindagem do veículo (+1, -1, restaurar)
+      if (target.classList.contains("btn-veh-armor-inc")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]) {
+            const max = Number(char.vehicles[vehIdx].armorRating) || 8;
+            const cur = Number(char.vehicles[vehIdx].armorDamage) || 0;
+            char.vehicles[vehIdx].armorDamage = Math.min(max, cur + 1);
+          }
+        });
+        return;
+      }
+      if (target.classList.contains("btn-veh-armor-dec")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]) {
+            const cur = Number(char.vehicles[vehIdx].armorDamage) || 0;
+            char.vehicles[vehIdx].armorDamage = Math.max(0, cur - 1);
+          }
+        });
+        return;
+      }
+      if (target.classList.contains("btn-veh-armor-clear")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]) {
+            char.vehicles[vehIdx].armorDamage = 0;
+          }
+        });
+        showToast("Blindagem veicular restaurada!", "success");
+        return;
+      }
+
+      // Rolagens rápidas de dados do veículo (Pilotagem, Defesa, Reparo e Armas Embarcadas)
+      const rollPilotBtn = target.closest(".btn-roll-veh-pilot");
+      if (rollPilotBtn) {
+        e.preventDefault();
+        const idx = parseInt(rollPilotBtn.getAttribute("data-index"), 10);
+        const veh = store.get()?.vehicles?.[idx];
+        if (veh) {
+          const poolData = calculateVehiclePilotingPool(store.get(), veh);
+          openDiceModal({
+            title: `PILOTAGEM // ${veh.name.toUpperCase()}`,
+            pool: poolData.total,
+            skillName: `${poolData.skillName}${veh.pilotMode === "rv" ? " [RV FUSEADO +1D]" : ""}`,
+            attributeName: "Agilidade"
+          });
+        }
+        return;
+      }
+
+      const rollDefenseBtn = target.closest(".btn-roll-veh-defense");
+      if (rollDefenseBtn) {
+        e.preventDefault();
+        const idx = parseInt(rollDefenseBtn.getAttribute("data-index"), 10);
+        const veh = store.get()?.vehicles?.[idx];
+        if (veh) {
+          const poolData = calculateVehicleDefensePool(store.get(), veh);
+          openDiceModal({
+            title: `DEFESA VEICULAR // ${veh.name.toUpperCase()}`,
+            pool: poolData.total,
+            skillName: `Defesa de Veículo${veh.pilotMode === "rv" ? " [RV FUSEADO +1D]" : ""}`,
+            attributeName: "Agilidade + Lógica"
+          });
+        }
+        return;
+      }
+
+      const rollRepairBtn = target.closest(".btn-roll-veh-repair");
+      if (rollRepairBtn) {
+        e.preventDefault();
+        const idx = parseInt(rollRepairBtn.getAttribute("data-index"), 10);
+        const veh = store.get()?.vehicles?.[idx];
+        if (veh) {
+          const poolData = calculateVehicleRepairPool(store.get());
+          openDiceModal({
+            title: `REPARO TÉCNICO // ${veh.name.toUpperCase()}`,
+            pool: poolData.total,
+            skillName: "Engenharia (Conserto de Blindagem)",
+            attributeName: "Lógica"
+          });
+        }
+        return;
+      }
+
+      const rollWeaponBtn = target.closest(".btn-roll-veh-weapon");
+      if (rollWeaponBtn) {
+        e.preventDefault();
+        const vehIdx = parseInt(rollWeaponBtn.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(rollWeaponBtn.getAttribute("data-wep-index"), 10);
+        const veh = store.get()?.vehicles?.[vehIdx];
+        const wep = veh?.weapons?.[wepIdx];
+        if (veh && wep) {
+          const poolData = calculateVehicleWeaponPool(store.get(), veh);
+          openDiceModal({
+            title: `DISPARO // ${wep.name.toUpperCase()}`,
+            pool: poolData.total,
+            skillName: `Armas de Veículo: ${wep.damage || "8F"}${veh.pilotMode === "rv" ? " [RV +1D]" : ""}`,
+            attributeName: "Agilidade"
+          });
+        }
+        return;
+      }
+
+      // Armamento embarcado: adicionar e remover
+      const addVehWepBtn = target.closest(".btn-add-veh-weapon");
+      if (addVehWepBtn) {
+        e.preventDefault();
+        const vehIdx = parseInt(addVehWepBtn.getAttribute("data-veh-index"), 10);
+        if (!isNaN(vehIdx)) {
+          store.update(char => {
+            if (char.vehicles?.[vehIdx]) {
+              if (!Array.isArray(char.vehicles[vehIdx].weapons)) char.vehicles[vehIdx].weapons = [];
+              char.vehicles[vehIdx].weapons.push({
+                name: "Nova Arma Montada",
+                damage: "8F",
+                range: "Perto OK, Afastado OK, Distante -2",
+                notes: ""
+              });
+            }
+          });
+        }
+        return;
+      }
+
+      const removeVehWepBtn = target.closest(".btn-remove-veh-weapon");
+      if (removeVehWepBtn) {
+        e.preventDefault();
+        const vehIdx = parseInt(removeVehWepBtn.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(removeVehWepBtn.getAttribute("data-wep-index"), 10);
+        if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+          store.update(char => {
+            char.vehicles?.[vehIdx]?.weapons?.splice(wepIdx, 1);
+          });
+        }
         return;
       }
 
@@ -4760,6 +5080,22 @@
     // Edição de campos de texto e seleções
     mainDeck.addEventListener("input", (e) => {
       const target = e.target;
+      // Seleção de perícia de pilotagem e tipo operacional de veículo
+      if (target.classList.contains("veh-skill-select")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
+        });
+        return;
+      }
+      if (target.classList.contains("veh-type-select")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
+        });
+        return;
+      }
+
       const idx = parseInt(target.getAttribute("data-index"), 10);
       if (isNaN(idx)) return;
 
@@ -4881,6 +5217,70 @@
         return;
       }
 
+      // Campos de texto e especificações de Veículos e Drones
+      if (target.classList.contains("veh-name-input")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].name = target.value;
+        }, true, typingMeta);
+        return;
+      }
+      if (target.classList.contains("veh-cat-input")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].category = target.value;
+        }, true, typingMeta);
+        return;
+      }
+      if (target.classList.contains("veh-notes-input")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].notes = target.value;
+        }, true, typingMeta);
+        return;
+      }
+      if (target.classList.contains("veh-armor-max-input")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        const val = Math.max(1, Math.min(40, parseInt(target.value, 10) || 1));
+        store.update(char => {
+          if (char.vehicles?.[idx]) {
+            char.vehicles[idx].armorRating = val;
+            char.vehicles[idx].armorDamage = Math.min(Number(char.vehicles[idx].armorDamage) || 0, val);
+          }
+        }, true, typingMeta);
+        return;
+      }
+      if (target.classList.contains("veh-wep-name")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+            char.vehicles[vehIdx].weapons[wepIdx].name = target.value;
+          }
+        }, true, typingMeta);
+        return;
+      }
+      if (target.classList.contains("veh-wep-dmg")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+            char.vehicles[vehIdx].weapons[wepIdx].damage = target.value;
+          }
+        }, true, typingMeta);
+        return;
+      }
+      if (target.classList.contains("veh-wep-range")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+            char.vehicles[vehIdx].weapons[wepIdx].range = target.value;
+          }
+        }, true, typingMeta);
+        return;
+      }
+
     });
 
     mainDeck.addEventListener("change", (e) => {
@@ -4956,6 +5356,22 @@
           }
         });
         picker.selectedIndex = 0;
+        return;
+      }
+
+      // Seleção de perícia de pilotagem e tipo operacional de veículo
+      if (target.classList.contains("veh-skill-select")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
+        });
+        return;
+      }
+      if (target.classList.contains("veh-type-select")) {
+        const idx = parseInt(target.getAttribute("data-index"), 10);
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
+        });
         return;
       }
 

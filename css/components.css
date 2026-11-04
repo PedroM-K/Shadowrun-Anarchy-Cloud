@@ -418,6 +418,62 @@ select.field-input option {
   margin-top: 0.2rem;
 }
 
+@media (max-width: 680px) {
+  .tactical-hud-strip {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem 0.85rem;
+    padding: 0.75rem 0.85rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .hud-metric .label {
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+  }
+
+  .hud-metric .num {
+    font-size: 1.35rem;
+  }
+
+  .hud-metric-restore {
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .hud-metric-restore #btn-heal-all {
+    width: 100%;
+    min-height: 34px;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  .stepper-tactical button {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    font-size: 1.15rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .tactical-hud-strip {
+    gap: 0.5rem;
+    padding: 0.6rem 0.65rem;
+  }
+
+  .hud-metric .label {
+    font-size: 0.58rem;
+    letter-spacing: 0.04em;
+  }
+
+  .hud-metric-restore #btn-heal-all {
+    font-size: 0.66rem;
+    padding: 0.35rem 0.25rem;
+  }
+}
+
 /* Cartões de atributos */
 .deck-grid-attrs-compact {
   display: grid;
@@ -2159,17 +2215,21 @@ select.audit-level-select option {
    DROPDOWNS PERSONALIZADOS (CYBER DECK DROPDOWNS & SELECTS)
    ========================================================================== */
 
-/* Previne corte de menus suspensos quando abertos */
+/* Previne corte de menus suspensos quando abertos sem elevar a workspace sobre o cabeçalho */
 .term-panel:has(.cyber-dropdown.is-open),
 .term-panel:has(.cyber-select-custom.is-open),
+.term-panel:has(.is-open),
 .skills-category-header:has(.cyber-dropdown.is-open),
 .cat-picker-wrap:has(.cyber-dropdown.is-open),
 .deck-grid-2:has(.is-open),
 .field-block:has(.is-open),
 .creation-audit-strip:has(.is-open),
-.quality-card:has(.is-open) {
+.quality-card:has(.is-open),
+.vehicle-tactical-card:has(.is-open) {
   overflow: visible !important;
-  z-index: 260 !important;
+  z-index: 120 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .cyber-dropdown {
@@ -2698,35 +2758,227 @@ select.audit-level-select option {
   color: var(--term-amber);
 }
 
-/* Ajustes para telas menores */
+/* Fundo escuro para menus e seletores no mobile */
+.dropdown-mobile-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 4, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 950;
+  transition: opacity 0.2s ease;
+}
+
+.dropdown-mobile-backdrop.active {
+  display: block;
+}
+
+/* Ajustes gerais de interface e seletores para telas menores */
 @media (max-width: 680px) {
+  /* Evita zoom automático incômodo em celulares ao focar campos */
+  input.field-input,
+  select.field-input,
+  textarea.field-input {
+    font-size: 16px;
+  }
+
+  /* Cabeçalho e gatilho de adição de perícias */
   .skills-category-header .cat-picker-wrap {
     width: 100%;
   }
+
   .skill-picker-dropdown {
     width: 100%;
   }
+
   .skill-picker-dropdown .skill-picker-trigger {
     width: 100%;
     justify-content: space-between;
-    min-height: 38px;
-    font-size: 0.82rem;
-    padding: 0.4rem 0.75rem;
+    min-height: 40px;
+    font-size: 0.84rem;
+    padding: 0.45rem 0.85rem;
   }
+
+  /* Gaveta inferior (bottom sheet) para o seletor de perícias no mobile */
   .skill-picker-dropdown .cyber-dropdown-menu {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 14px 14px 0 0 !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-top: 2px solid var(--term-green);
+    max-height: 72vh !important;
+    z-index: 1200 !important;
+    background: #070e0a !important;
+    box-shadow: 0 -8px 36px rgba(0, 0, 0, 0.98), 0 0 24px rgba(var(--term-green-rgb), 0.3) !important;
+    padding-bottom: max(1.2rem, env(safe-area-inset-bottom)) !important;
+    animation: cyberDrawerSlideUp 0.22s var(--ease-out-expo) !important;
+  }
+
+  .skill-picker-dropdown.category-wil .cyber-dropdown-menu { border-top-color: var(--term-purple) !important; }
+  .skill-picker-dropdown.category-log .cyber-dropdown-menu { border-top-color: var(--term-cyan) !important; }
+  .skill-picker-dropdown.category-cha .cyber-dropdown-menu { border-top-color: var(--term-amber) !important; }
+  .skill-picker-dropdown.category-str .cyber-dropdown-menu { border-top-color: var(--term-red) !important; }
+
+  .skill-picker-dropdown .cyber-dropdown-header {
+    padding: 0.85rem 1.15rem;
+    font-size: 0.74rem;
+    border-bottom: 1px solid var(--border-panel);
+    background: rgba(14, 24, 18, 0.95);
+  }
+
+  .skill-picker-dropdown .cyber-dropdown-scroll {
+    max-height: calc(72vh - 65px) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.45rem 0.65rem;
+  }
+
+  .skill-picker-dropdown .cyber-dropdown-item {
+    padding: 0.65rem 0.9rem;
+    min-height: 46px;
+    border-radius: var(--radius-xs);
+    margin-bottom: 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+  }
+
+  .skill-picker-dropdown .cyber-dropdown-item .cyber-item-name {
+    font-size: 0.88rem;
+  }
+
+  /* Seletor customizado de nível de criação e metatipo */
+  .creation-audit-strip {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.55rem !important;
+    padding: 0.65rem 0.75rem !important;
+  }
+
+  .cyber-select-custom.audit-level-select {
+    width: 100% !important;
+    display: block !important;
+  }
+
+  .cyber-select-custom.audit-level-select .cyber-select-trigger {
+    width: 100% !important;
+    justify-content: space-between !important;
+    height: 36px !important;
+    font-size: 0.74rem !important;
+    padding: 0.35rem 0.75rem !important;
+  }
+
+  .cyber-select-custom.audit-level-select .cyber-select-menu {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 1100 !important;
+  }
+
+  .cyber-select-custom .cyber-select-menu {
+    max-width: calc(100vw - 1.5rem);
+    z-index: 1100;
+  }
+
+  .cyber-select-custom .cyber-select-option {
+    padding: 0.6rem 0.85rem;
+    min-height: 38px;
+    font-size: 0.84rem;
+  }
+
+  /* Seletor de qualidade (+ Positiva / - Negativa) */
+  .quality-type-trigger {
+    min-height: 32px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.74rem;
+  }
+
+  .quality-type-menu {
+    z-index: 1100 !important;
+    min-width: 140px;
+  }
+
+  .quality-type-opt {
+    padding: 0.6rem 0.85rem;
+    min-height: 38px;
+    font-size: 0.78rem;
+    display: flex;
+    align-items: center;
+  }
+
+  /* Área de rolagem e modais no mobile */
+  .modal-backdrop {
+    padding: 0.45rem !important;
+  }
+
+  .modal-window {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100vh - 1rem) !important;
+  }
+
+  .modal-header {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .modal-body {
+    padding: 0.85rem;
+  }
+
+  .modal-footer {
+    padding: 0.75rem 0.85rem;
+  }
+
+  /* Ajustes do rolador de dados no mobile */
+  .dice-stepper-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .dice-stepper-group {
+    justify-content: center;
     width: 100%;
-    max-width: 100%;
-    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-    max-height: 65vh;
+  }
+
+  .dice-toggles-cluster {
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* Lista de fichas salvas no modal */
+  .sheet-roster-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .sheet-roster-actions {
+    justify-content: flex-end;
+    width: 100%;
   }
 }
 
-
+@keyframes cyberDrawerSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
 
 /* Modal de Sobre, Autoria e Licença */
 .modal-window-about {
@@ -2783,4 +3035,211 @@ select.audit-level-select option {
   .modal-window-about {
     max-height: 92vh;
   }
+}
+
+
+/* ==========================================================================
+   Sub-abas da Seção 03: Arsenal, Equipamentos e Veículos & Drones
+   ========================================================================== */
+
+.gear-subtabs-nav {
+  display: flex;
+  gap: 0.45rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-panel);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.gear-subtab-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-tech);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+
+.gear-subtab-btn:hover {
+  color: var(--text-bright);
+  border-color: var(--border-tech);
+  background: var(--bg-elevated);
+}
+
+.gear-subtab-btn.active {
+  color: var(--term-green);
+  border-color: var(--term-green);
+  background: rgba(var(--term-green-rgb), 0.12);
+  box-shadow: 0 0 10px rgba(var(--term-green-rgb), 0.22);
+}
+
+.gear-subtab-btn .subtab-prefix {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.gear-subtab-btn.active .subtab-prefix {
+  color: var(--term-green);
+}
+
+.subtab-counter {
+  background: rgba(var(--term-green-rgb), 0.22);
+  color: var(--term-green);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(var(--term-green-rgb), 0.35);
+}
+
+/* ==========================================================================
+   Veículos e Drones Operacionais (Shadowrun: Anarchy)
+   ========================================================================== */
+
+.vehicle-tactical-card {
+  position: relative;
+  background: var(--bg-card);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-xs);
+  padding: 0.9rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.vehicle-tactical-card:hover {
+  border-color: var(--border-tech);
+}
+
+.vehicle-tactical-card.is-jumped-in {
+  border-color: var(--term-cyan);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.22), inset 0 0 12px rgba(0, 240, 255, 0.04);
+}
+
+.vehicle-card-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Botão alternador de pilotagem RA / RV Fuseado (Jumped In) */
+.btn-pilot-mode {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.32rem 0.7rem;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.btn-pilot-mode.mode-ra {
+  background: var(--bg-card);
+  border: 1px solid var(--border-panel);
+  color: var(--text-muted);
+}
+
+.btn-pilot-mode.mode-ra:hover {
+  color: var(--text-bright);
+  border-color: var(--border-tech);
+  background: var(--bg-elevated);
+}
+
+.btn-pilot-mode.mode-rv.is-active {
+  background: rgba(0, 240, 255, 0.16);
+  border: 1px solid var(--term-cyan);
+  color: var(--term-cyan);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35), inset 0 0 6px rgba(0, 240, 255, 0.18);
+  text-shadow: 0 0 6px rgba(0, 240, 255, 0.6);
+}
+
+.btn-pilot-mode.mode-rv.is-active:hover {
+  background: rgba(0, 240, 255, 0.24);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.5);
+}
+
+/* Células da armadura do veículo */
+.vehicle-armor-cell {
+  cursor: pointer;
+  user-select: none;
+}
+
+.vehicle-armor-cell.marked {
+  background: rgba(255, 30, 68, 0.22) !important;
+  border-color: var(--term-red) !important;
+  color: var(--term-red) !important;
+  box-shadow: 0 0 8px rgba(255, 30, 68, 0.35);
+}
+
+.vehicle-armor-cell.marked span {
+  text-decoration: line-through;
+}
+
+/* Linha de armamento montado */
+.vehicle-mounted-weapon-row {
+  transition: border-color 0.15s ease;
+}
+
+.vehicle-mounted-weapon-row:hover {
+  border-color: var(--border-tech);
+}
+
+/* Responsividade mobile para veículos */
+@media (max-width: 680px) {
+  .gear-subtabs-nav {
+    gap: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .gear-subtab-btn {
+    font-size: 0.72rem;
+    padding: 0.38rem 0.65rem;
+  }
+
+  .vehicle-tactical-rolls {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .vehicle-tactical-rolls button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .vehicle-mounted-weapon-row {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .vehicle-mounted-weapon-row > div {
+    width: 100% !important;
+  }
+}
+
+
+/* Selects customizados nos cards de veículos */
+.veh-select-custom .cyber-select-trigger {
+  min-height: 38px;
+  font-size: 0.82rem;
+  padding: 0.35rem 2rem 0.35rem 0.75rem;
+}
+.veh-select-custom .cyber-select-option {
+  font-size: 0.82rem;
+  padding: 0.45rem 0.75rem;
 }

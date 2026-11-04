@@ -14,7 +14,13 @@ import {
   DEFAULT_THEME_ID,
   hexToRgb
 } from "./constants.js";
-import { calculateSkillDicePool } from "./rules.js";
+import {
+  calculateSkillDicePool,
+  calculateVehiclePilotingPool,
+  calculateVehicleDefensePool,
+  calculateVehicleWeaponPool,
+  calculateVehicleRepairPool
+} from "./rules.js";
 import { rollD6Pool, rollDie, recalculateRollStats, rerollFailedDice } from "./dice.js";
 
 function escapeHtml(str) {
@@ -586,7 +592,7 @@ export function renderSheetsModal(roster = [], activeId = "") {
             <strong style="color: var(--term-green); font-size: 1.15rem; font-family: var(--font-heading); letter-spacing: 1px;">${escapeHtml(alias.toUpperCase())}</strong>
           </div>
           <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">💾 SALVAR AGORA</button>
+            <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">[▣] SALVAR AGORA</button>
           </div>
         </div>
         <div class="active-sheet-stats">
@@ -767,8 +773,11 @@ export function renderApp(char, derived, eventMeta = {}) {
   // Shadow Amps e Essência
   renderShadowAmpsTab(char, derived);
 
-  // Equipamentos e veículos
+  // Equipamentos e inventário
   renderGearTab(char);
+
+  // Veículos e drones da frota
+  renderVehiclesTab(char, derived);
 
   // Contatos e qualidades
   renderContactsTab(char);
@@ -1631,6 +1640,241 @@ function renderContactsTab(char) {
       }
     }
   }
+}
+
+
+// Renderização da frota de Veículos e Drones operacionais
+export function renderVehiclesTab(char, derived) {
+  const container = document.getElementById("vehicles-list-container");
+  const countBadge = document.getElementById("badge-vehicles-count");
+  const vehicles = char?.vehicles || [];
+
+  if (countBadge) {
+    countBadge.textContent = vehicles.length;
+  }
+
+  if (!container) return;
+
+  const activeEl = document.activeElement;
+  const isEditingText = container.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT");
+  if (isEditingText && container.querySelectorAll(".vehicle-tactical-card").length === vehicles.length) {
+    return;
+  }
+
+  if (vehicles.length === 0) {
+    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// HANGAR DE VEÍCULOS & DRONES VAZIO</div>`;
+    return;
+  }
+
+  container.innerHTML = vehicles.map((veh, idx) => {
+    const isRv = veh.pilotMode === "rv";
+    const armorMax = Math.max(1, Number(veh.armorRating) || 8);
+    const armorDmg = Math.max(0, Number(veh.armorDamage) || 0);
+    const isDrone = veh.type === "drone";
+    const isPilotOther = veh.handlingSkill === "pilot_other";
+
+    // Cálculo das reservas de dados baseado nas regras oficiais
+    const pilotingData = calculateVehiclePilotingPool(char, veh);
+    const defenseData = calculateVehicleDefensePool(char, veh);
+    const repairData = calculateVehicleRepairPool(char);
+
+    // Gera caixas de blindagem do veículo em tripletos
+    let armorTripletsHtml = "";
+    let currentTriplet = "";
+    for (let b = 1; b <= armorMax; b++) {
+      const isMarked = b <= armorDmg;
+      currentTriplet += `
+        <div 
+          class="track-cell armor-cell vehicle-armor-cell ${isMarked ? "marked" : ""}" 
+          data-track="vehicle-armor" 
+          data-veh-index="${idx}" 
+          data-index="${b}"
+          title="Caixa ${b} de blindagem (Clique para marcar/remover dano)"
+        >
+          <span>${b}</span>
+        </div>
+      `;
+      if (b % 3 === 0 || b === armorMax) {
+        armorTripletsHtml += `<div class="track-triplet">${currentTriplet}</div>`;
+        currentTriplet = "";
+      }
+    }
+
+    // Status da armadura do veículo
+    let statusPillClass = "pill-status-ok";
+    let statusPillText = "ÍNTEGRA";
+    if (armorDmg >= armorMax) {
+      statusPillClass = "pill-status-danger";
+      statusPillText = "PERDA TOTAL / DESATIVADO";
+    } else if (armorDmg > 0) {
+      statusPillClass = "pill-status-warn";
+      statusPillText = `AVARIADA (-${armorDmg} / ${armorMax})`;
+    }
+
+    // Armas embarcadas instaladas no chassi
+    const weapons = Array.isArray(veh.weapons) ? veh.weapons : [];
+    const weaponsHtml = weapons.map((w, wIdx) => {
+      const weaponPoolData = calculateVehicleWeaponPool(char, veh);
+      return `
+        <div class="vehicle-mounted-weapon-row" style="display: flex; gap: 0.5rem; align-items: center; background: rgba(0,0,0,0.25); padding: 0.4rem 0.6rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); margin-bottom: 0.4rem; flex-wrap: wrap;">
+          <div style="flex: 2; min-width: 140px;">
+            <input type="text" class="field-input veh-wep-name" data-veh-index="${idx}" data-wep-index="${wIdx}" value="${escapeHtml(w.name || "")}" placeholder="Nome do armamento montado..." style="font-weight: 700; color: var(--term-green); font-size: 0.8rem;" />
+          </div>
+          <div style="width: 75px;">
+            <input type="text" class="field-input field-input-mono veh-wep-dmg" data-veh-index="${idx}" data-wep-index="${wIdx}" value="${escapeHtml(w.damage || "")}" placeholder="Dano (8F)" style="font-size: 0.78rem; text-align: center;" />
+          </div>
+          <div style="flex: 2; min-width: 130px;">
+            <input type="text" class="field-input veh-wep-range" data-veh-index="${idx}" data-wep-index="${wIdx}" value="${escapeHtml(w.range || "")}" placeholder="Alcance (Perto/Afastado/Distante)" style="font-size: 0.78rem;" />
+          </div>
+          <div style="display: flex; gap: 0.35rem; align-items: center;">
+            <button type="button" class="btn-term btn-term-primary btn-term-sm btn-roll-veh-weapon" data-veh-index="${idx}" data-wep-index="${wIdx}" data-pool="${weaponPoolData.total}" title="Disparar arma embarcada usando Armas de Veículo">
+              ROLAR (${weaponPoolData.total}d6)
+            </button>
+            <button type="button" class="btn-term btn-term-danger btn-term-sm btn-remove-veh-weapon" data-veh-index="${idx}" data-wep-index="${wIdx}" title="Desacoplar arma">✕</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="vehicle-tactical-card bracket-box ${isRv ? "is-jumped-in" : ""}" data-index="${idx}" style="margin-bottom: 1.25rem;">
+        <!-- Cabeçalho do Veículo / Drone -->
+        <div class="vehicle-card-topbar" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-panel);">
+          <div style="display: flex; align-items: center; gap: 0.6rem; flex: 1; min-width: 250px;">
+            <span class="sys-tag" style="color: ${isDrone ? "var(--term-cyan)" : "var(--term-green)"}; font-weight: 700;">
+              ${isDrone ? "DRONE // 00" + (idx + 1) : "VEÍCULO // 00" + (idx + 1)}
+            </span>
+            <input type="text" class="field-input veh-name-input" data-index="${idx}" value="${escapeHtml(veh.name || "")}" placeholder="Modelo do Veículo / Drone..." style="font-weight: 700; color: ${isRv ? "var(--term-cyan)" : "var(--term-green)"}; font-size: 0.95rem; flex: 1;" />
+          </div>
+
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <!-- Alternador de Modo de Pilotagem: RA Manual vs RV Fuseado (+1D) -->
+            <button type="button" class="btn-pilot-mode ${isRv ? "mode-rv is-active" : "mode-ra"}" data-index="${idx}" title="Alternar entre Controle Manual/RA e RV Fuseado (Jumped In)">
+              ${isRv ? ">> RV: FUSEADO (+1D)" : "[RA] MANUAL"}
+            </button>
+            <button type="button" class="btn-term btn-term-danger btn-term-sm btn-remove-vehicle" data-index="${idx}" title="Excluir veículo da frota">
+              ✕ EXCLUIR
+            </button>
+          </div>
+        </div>
+
+        <!-- Linha de Categoria, Perícia e Tipo Operacional -->
+        <div class="vehicle-specs-row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 0.85rem;">
+          <div>
+            <div class="field-label" style="font-size: 0.65rem;">CATEGORIA / CHASSI</div>
+            <input type="text" class="field-input veh-cat-input" data-index="${idx}" value="${escapeHtml(veh.category || "")}" placeholder="Ex: Terrestre / Sedã, Drone Aéreo..." style="font-size: 0.82rem;" />
+          </div>
+          <div>
+            <div class="field-label" style="font-size: 0.65rem;">PERÍCIA DE PILOTAGEM</div>
+            <select class="field-input veh-skill-select" data-index="${idx}" style="display: none;">
+              <option value="pilot_ground" ${!isPilotOther ? "selected" : ""}>Pilotar (Terrestres) [AGI]</option>
+              <option value="pilot_other" ${isPilotOther ? "selected" : ""}>Pilotar (Outros: Aéreos/Aquáticos) [AGI]</option>
+            </select>
+            <div class="cyber-select-custom veh-select-custom">
+              <button type="button" class="cyber-select-trigger" aria-haspopup="listbox" aria-expanded="false" title="Selecionar perícia de pilotagem" style="font-size: 0.82rem;">
+                <span class="cyber-select-label">${isPilotOther ? "Pilotar (Outros: Aéreos/Aquáticos) [AGI]" : "Pilotar (Terrestres) [AGI]"}</span>
+                <span class="cyber-select-arrow">▾</span>
+              </button>
+              <div class="cyber-select-menu" role="listbox">
+                <div class="cyber-select-option ${!isPilotOther ? "is-selected" : ""}" role="option" data-value="pilot_ground" aria-selected="${!isPilotOther}">
+                  <span class="opt-text">Pilotar (Terrestres) [AGI]</span>
+                  <span class="opt-check">✓</span>
+                </div>
+                <div class="cyber-select-option ${isPilotOther ? "is-selected" : ""}" role="option" data-value="pilot_other" aria-selected="${isPilotOther}">
+                  <span class="opt-text">Pilotar (Outros: Aéreos/Aquáticos) [AGI]</span>
+                  <span class="opt-check">✓</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="field-label" style="font-size: 0.65rem;">TIPO OPERACIONAL</div>
+            <select class="field-input veh-type-select" data-index="${idx}" style="display: none;">
+              <option value="vehicle" ${!isDrone ? "selected" : ""}>Veículo Tripulado</option>
+              <option value="drone" ${isDrone ? "selected" : ""}>Drone Autônomo / Rigger</option>
+            </select>
+            <div class="cyber-select-custom veh-select-custom">
+              <button type="button" class="cyber-select-trigger" aria-haspopup="listbox" aria-expanded="false" title="Selecionar tipo operacional" style="font-size: 0.82rem;">
+                <span class="cyber-select-label">${isDrone ? "Drone Autônomo / Rigger" : "Veículo Tripulado"}</span>
+                <span class="cyber-select-arrow">▾</span>
+              </button>
+              <div class="cyber-select-menu" role="listbox">
+                <div class="cyber-select-option ${!isDrone ? "is-selected" : ""}" role="option" data-value="vehicle" aria-selected="${!isDrone}">
+                  <span class="opt-text">Veículo Tripulado</span>
+                  <span class="opt-check">✓</span>
+                </div>
+                <div class="cyber-select-option ${isDrone ? "is-selected" : ""}" role="option" data-value="drone" aria-selected="${isDrone}">
+                  <span class="opt-text">Drone Autônomo / Rigger</span>
+                  <span class="opt-check">✓</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Painel de Rolagens Rápidas do Veículo -->
+        <div class="vehicle-tactical-rolls" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.85rem; padding: 0.5rem 0.65rem; background: var(--bg-elevated); border: 1px solid var(--border-panel); border-radius: var(--radius-xs);">
+          <button type="button" class="btn-term btn-term-primary btn-term-sm btn-roll-veh-pilot" data-index="${idx}" data-pool="${pilotingData.total}" title="Rolar teste de manobra de pilotagem">
+            <span style="margin-right: 3px;">⚄</span> ROLAR PILOTAGEM (${pilotingData.total}d6)
+          </button>
+          <button type="button" class="btn-term btn-term-sm btn-roll-veh-defense" data-index="${idx}" data-pool="${defenseData.total}" title="Rolar teste de defesa veicular (Agilidade + Lógica)">
+            <span style="margin-right: 3px;">🛡</span> DEFESA VEICULAR (${defenseData.total}d6)
+          </button>
+          <button type="button" class="btn-term btn-term-sm btn-roll-veh-repair" data-index="${idx}" data-pool="${repairData.total}" title="Rolar teste de reparo técnico (Lógica + Engenharia)">
+            <span style="margin-right: 3px;">⚙</span> REPARAR (${repairData.total}d6)
+          </button>
+          ${isRv ? `<span class="sys-tag" style="color: var(--term-cyan); margin-left: auto; font-size: 0.65rem; font-weight: 700;">+1D RV ATIVO</span>` : ""}
+        </div>
+
+        <!-- Monitor de Armadura do Veículo (Armor Track) -->
+        <div class="vehicle-armor-section" style="margin-bottom: 0.85rem; padding: 0.65rem 0.8rem; background: rgba(0,0,0,0.22); border: 1px solid var(--border-panel); border-radius: var(--radius-xs);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span class="field-label" style="margin: 0; font-size: 0.72rem; font-weight: 700; color: var(--text-bright);">BLINDAGEM DO VEÍCULO</span>
+              <div style="display: flex; align-items: center; gap: 0.35rem;">
+                <span style="font-size: 0.68rem; color: var(--text-muted); font-family: var(--font-mono);">MÁX:</span>
+                <input type="number" min="1" max="40" class="field-input field-input-mono veh-armor-max-input" data-index="${idx}" value="${armorMax}" style="width: 52px; padding: 0.15rem 0.35rem; font-size: 0.78rem; text-align: center;" />
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.6rem;">
+              <span class="sys-tag" style="color: var(--term-green); font-family: var(--font-mono); font-size: 0.72rem;">${armorDmg} / ${armorMax}</span>
+              <span class="condition-status-pill ${statusPillClass}">${statusPillText}</span>
+            </div>
+          </div>
+
+          <div class="track-triplets-wrapper" style="margin-bottom: 0.45rem;">
+            ${armorTripletsHtml}
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--text-dim);">Clique em qualquer caixa para marcar dano.</span>
+            <div class="track-quick-actions">
+              <button type="button" class="btn-track-action btn-veh-armor-inc" data-veh-index="${idx}">+1 Dano</button>
+              <button type="button" class="btn-track-action btn-veh-armor-dec" data-veh-index="${idx}">-1 Dano</button>
+              <button type="button" class="btn-track-action btn-veh-armor-clear" data-veh-index="${idx}">Restaurar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Armamento Embarcado -->
+        <div class="vehicle-weapons-section" style="margin-bottom: 0.85rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+            <div class="field-label" style="margin: 0; font-size: 0.68rem; color: var(--term-green);">ARMAMENTO EMBARCADO & TORRETAS</div>
+            <button type="button" class="btn-term btn-term-sm btn-add-veh-weapon" data-veh-index="${idx}" title="Acoplar nova arma ao chassi">+ ACOPLAR ARMA</button>
+          </div>
+          <div class="vehicle-weapons-container">
+            ${weaponsHtml.length > 0 ? weaponsHtml : `<div style="font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-dim); padding: 0.35rem 0;">// Nenhuma arma montada neste chassi.</div>`}
+          </div>
+        </div>
+
+        <!-- Modificações, Sensores e Notas -->
+        <div>
+          <div class="field-label" style="font-size: 0.65rem;">MODIFICAÇÕES, SENSORES & ESPECIFICAÇÕES</div>
+          <textarea class="field-input veh-notes-input" data-index="${idx}" placeholder="Acessórios instalados, sensores térmicos, fuso de controle, blindagem especial, etc..." style="min-height: 52px; font-size: 0.8rem; line-height: 1.4;">${escapeHtml(veh.notes || "")}</textarea>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
 function renderNotesTab(char) {
