@@ -6,48 +6,65 @@ export function rollDie() {
 
 export function rollD6Pool(poolSize, options = {}) {
   const { useAnarchyDie = true, useEdgePreRoll = false } = options;
-  // Se rolar com Trunfo, adiciona 1 dado extra
-  const actualPool = Math.max(1, Math.floor(poolSize) + (useEdgePreRoll ? 1 : 0));
+  const basePool = Math.max(1, Math.floor(poolSize));
   const dice = [];
   let onesCount = 0;
   let hits = 0;
   let anarchyDieResult = null;
 
-  for (let i = 0; i < actualPool; i++) {
-    const isAnarchyDie = useAnarchyDie && i === 0;
+  // O Dado de Falha é um dado extra somado à rolagem
+  if (useAnarchyDie) {
     const val = rollDie();
     const isHit = useEdgePreRoll ? (val >= 4) : (val >= 5);
     const isOne = val === 1;
+
+    const anarchyDieObj = {
+      value: val,
+      isHit,
+      isOne,
+      isAnarchyDie: true,
+      rerolled: false
+    };
+
+    anarchyDieResult = anarchyDieObj;
+    dice.push(anarchyDieObj);
+    if (isHit) hits++;
+    if (isOne) onesCount++;
+  }
+
+  // Dados da reserva do jogador (basePool) + 1 dado extra se rolar com Trunfo
+  const standardDiceCount = basePool + (useEdgePreRoll ? 1 : 0);
+  for (let i = 0; i < standardDiceCount; i++) {
+    const val = rollDie();
+    const isHit = useEdgePreRoll ? (val >= 4) : (val >= 5);
+    const isOne = val === 1;
+    const isEdgeBonusDie = useEdgePreRoll && (i === standardDiceCount - 1);
 
     const dieObj = {
       value: val,
       isHit,
       isOne,
-      isAnarchyDie,
+      isAnarchyDie: false,
+      isEdgeBonusDie,
       rerolled: false
     };
-
-    if (isAnarchyDie) {
-      anarchyDieResult = dieObj;
-    }
 
     dice.push(dieObj);
     if (isHit) hits++;
     if (isOne) onesCount++;
   }
 
-  // Verificação de falhas e brechas no Dado de Falha (1 = Falha, 5 ou 6 = Brecha)
+  // Verificação de falhas e brechas exclusivamente no Dado de Falha (1 = Falha, 5 ou 6 = Brecha)
   const isAnarchyGlitch = useAnarchyDie && anarchyDieResult?.value === 1;
   const isAnarchyExploit = useAnarchyDie && (anarchyDieResult?.value >= 5);
-  const isThresholdGlitch = onesCount > (dice.length / 2);
-  const isGlitch = isAnarchyGlitch || isThresholdGlitch;
+  const isGlitch = isAnarchyGlitch;
 
   let glitchStatus = "none";
   if (isGlitch) glitchStatus = "glitch";
   else if (isAnarchyExploit) glitchStatus = "exploit";
 
   return {
-    poolSize: actualPool,
+    poolSize: dice.length,
     originalPool: poolSize,
     dice,
     hits,
@@ -56,7 +73,6 @@ export function rollD6Pool(poolSize, options = {}) {
     isGlitch,
     isAnarchyGlitch,
     isAnarchyExploit,
-    isThresholdGlitch,
     useAnarchyDie,
     useEdgePreRoll,
     timestamp: new Date().toLocaleTimeString()
@@ -82,8 +98,7 @@ export function recalculateRollStats(dice, options = {}) {
 
   const isAnarchyGlitch = useAnarchyDie && anarchyDieResult?.value === 1;
   const isAnarchyExploit = useAnarchyDie && (anarchyDieResult?.value >= 5);
-  const isThresholdGlitch = onesCount > (dice.length / 2);
-  const isGlitch = isAnarchyGlitch || isThresholdGlitch;
+  const isGlitch = isAnarchyGlitch;
 
   let glitchStatus = "none";
   if (isGlitch) glitchStatus = "glitch";
@@ -98,7 +113,6 @@ export function recalculateRollStats(dice, options = {}) {
     isGlitch,
     isAnarchyGlitch,
     isAnarchyExploit,
-    isThresholdGlitch,
     useAnarchyDie,
     useEdgePreRoll,
     timestamp: new Date().toLocaleTimeString()

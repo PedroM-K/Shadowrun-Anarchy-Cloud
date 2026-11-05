@@ -1,6 +1,6 @@
 // Service worker para funcionamento offline (PWA)
 
-const CACHE_NAME = "sr-anarchy-sheet-v23";
+const CACHE_NAME = "sr-anarchy-sheet-v27";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",

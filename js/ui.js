@@ -160,16 +160,24 @@ function buildDieCardHtml(die, index, isRolling = false) {
     classes.push("rolling");
   } else {
     classes.push("settled");
-    if (die.isHit) classes.push("hit");
-    if (die.value === 6) classes.push("critical-hit");
-    if (die.isOne) classes.push("one");
-    if (die.isAnarchyDie) classes.push("anarchy-die");
+    if (die.isAnarchyDie) {
+      classes.push("anarchy-die");
+      if (die.value === 1) classes.push("one");
+      else if (die.isHit) classes.push("hit");
+      else classes.push("neutral");
+    } else {
+      if (die.isHit) {
+        classes.push("hit");
+        if (die.value === 6) classes.push("critical-hit");
+      } else {
+        classes.push("neutral");
+      }
+    }
     if (die.rerolled) classes.push("exploded");
-    if (!die.isHit && !die.isOne) classes.push("neutral");
   }
 
   let tag = "D6";
-  if (die.isAnarchyDie) tag = "FALHA / ANARQUIA";
+  if (die.isAnarchyDie) tag = "ANARQUIA";
   else if (die.rerolled) tag = "TRUNFO";
 
   let footer = "—";
@@ -179,12 +187,10 @@ function buildDieCardHtml(die, index, isRolling = false) {
     else footer = die.isHit ? "HIT" : "—";
   } else if (die.isHit) {
     footer = die.value === 6 ? "CRIT" : "HIT";
-  } else if (die.isOne) {
-    footer = "UM (1)";
   }
 
   const titleTooltip = die.isAnarchyDie
-    ? `Dado de Falha: ${die.value}`
+    ? `Dado de Anarquia: ${die.value}`
     : `D6: ${die.value}`;
 
   return `
@@ -201,42 +207,24 @@ function renderFullDiceResults(container, roll) {
 
   const nonHits = roll.dice.filter(d => !d.isHit).length;
 
-  let bannerHtml = `
-    <div class="dice-summary-banner bracket-box" style="display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0.85rem; margin-bottom: 0.85rem; background: var(--bg-elevated); border: 1px solid var(--border-panel); flex-wrap: wrap; gap: 0.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.65rem;">
-        <span style="font-family: var(--font-tech); font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">RESULTADO:</span>
-        <strong style="font-family: var(--font-heading); font-size: 1.25rem; color: ${roll.hits > 0 ? "var(--term-green)" : "var(--term-red)"}; letter-spacing: 1px;">
-          ${roll.hits} ${roll.hits === 1 ? "SUCESSO" : "SUCESSOS"}
-        </strong>
-        ${roll.useEdgePreRoll ? `<span class="sys-tag" style="color: var(--term-amber); border-color: var(--term-amber-border);">TRUNFO ATIVO (4-6)</span>` : ""}
-      </div>
-      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-        ${roll.isAnarchyGlitch ? `
-          <span class="sys-tag" style="color: var(--term-red); border-color: var(--term-red); background: rgba(255, 30, 68, 0.15); font-weight: 700;">
-            ⚠ FALHA!
-          </span>
-        ` : ""}
-        ${roll.isAnarchyExploit ? `
-          <span class="sys-tag" style="color: var(--term-cyan); border-color: var(--term-cyan); background: rgba(0, 240, 255, 0.15); font-weight: 700;">
-            BRECHA!
-          </span>
-        ` : ""}
-        ${nonHits > 0 ? `
-          <button type="button" id="btn-dice-reroll-failures" class="btn-term btn-term-sm" style="color: var(--term-amber); border-color: var(--term-amber-border); font-weight: 700;" title="Re-rolar falhas com Trunfo">
-            RE-ROLAR ${nonHits} FALHAS COM TRUNFO
-          </button>
-        ` : ""}
-      </div>
-    </div>
-  `;
-
   let diceGridHtml = `<div class="dice-results-grid" id="dice-grid-interactive">`;
   roll.dice.forEach((die, idx) => {
     diceGridHtml += buildDieCardHtml(die, idx, false);
   });
   diceGridHtml += `</div>`;
 
-  container.innerHTML = bannerHtml + diceGridHtml;
+  let actionsHtml = "";
+  if (nonHits > 0) {
+    actionsHtml = `
+      <div class="dice-actions-bottom" style="margin-top: 0.85rem; display: flex; justify-content: center; align-items: center; gap: 0.65rem;">
+        <button type="button" id="btn-dice-reroll-failures" class="btn-term btn-term-sm" style="color: var(--term-amber); border-color: var(--term-amber-border); font-weight: 700; padding: 0.45rem 1.15rem; font-size: 0.8rem; background: rgba(255, 176, 0, 0.08);" title="Gasta 1 Ponto de Trunfo para re-rolar dados que não atingiram sucesso">
+          RE-ROLAR ${nonHits} ${nonHits === 1 ? "FALHA" : "FALHAS"} COM TRUNFO
+        </button>
+      </div>
+    `;
+  }
+
+  container.innerHTML = diceGridHtml + actionsHtml;
 }
 
 function rerollSingleDie(index) {
@@ -471,7 +459,7 @@ export function executeModalRoll() {
   // Exibe dados na tela durante a rolagem
   let rollingHtml = `<div class="dice-results-grid" id="dice-grid-interactive">`;
   for (let i = 0; i < finalRoll.dice.length; i++) {
-    const isAnarchy = useAnarchyDie && i === 0;
+    const isAnarchy = finalRoll.dice[i] ? finalRoll.dice[i].isAnarchyDie : false;
     const tempDie = { value: Math.floor(Math.random() * 6) + 1, isAnarchyDie: isAnarchy };
     rollingHtml += buildDieCardHtml(tempDie, i, true);
   }
@@ -506,19 +494,31 @@ export function executeModalRoll() {
           if (card) {
             card.classList.remove("rolling");
             card.classList.add("settled");
-            if (die.isHit) card.classList.add("hit");
-            if (die.value === 6) card.classList.add("critical-hit");
-            if (die.isOne) card.classList.add("one");
-            if (die.isAnarchyDie) card.classList.add("anarchy-die");
+            if (die.isAnarchyDie) {
+              card.classList.add("anarchy-die");
+              if (die.value === 1) card.classList.add("one");
+              else if (die.isHit) card.classList.add("hit");
+              else card.classList.add("neutral");
+            } else {
+              if (die.isHit) {
+                card.classList.add("hit");
+                if (die.value === 6) card.classList.add("critical-hit");
+              } else {
+                card.classList.add("neutral");
+              }
+            }
             if (die.exploded) card.classList.add("exploded");
-            if (!die.isHit && !die.isOne) card.classList.add("neutral");
 
             const valEl = card.querySelector(".die-card-value");
             if (valEl) valEl.textContent = die.value;
 
             const footerEl = card.querySelector(".die-card-footer");
             if (footerEl) {
-              footerEl.textContent = die.isHit ? (die.value === 6 ? "CRIT" : "HIT") : (die.isOne ? "GLITCH" : "—");
+              if (die.isAnarchyDie) {
+                footerEl.textContent = die.value === 1 ? "⚠ FALHA" : (die.value >= 5 ? "BRECHA" : "—");
+              } else {
+                footerEl.textContent = die.isHit ? (die.value === 6 ? "CRIT" : "HIT") : "—";
+              }
             }
           }
 
