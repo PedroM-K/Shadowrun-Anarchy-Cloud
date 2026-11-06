@@ -308,23 +308,28 @@
                       </div>
 
                       <div class="field-block" style="margin-bottom: 0;">
-                        <div class="credstick-label">SALDO CREDSTICK (¥)</div>
+                        <div class="credstick-label">NEOIENES (¥)</div>
                         <input type="number" id="char-nuyen" class="field-input field-input-mono identity-field"
-                          data-field="nuyen" min="0" placeholder="0" style="font-weight: 700; color: var(--term-amber);" />
+                          data-field="nuyen" min="0" placeholder="0" style="font-weight: 700; color: var(--term-amber);"
+                          title="Saldo de neoienes (¥) do personagem" />
                       </div>
                     </div>
                   </div>
 
                   <!-- Pontos de criação -->
-                  <div id="creation-audit-strip" class="creation-audit-strip bracket-box" style="padding: 0.45rem 0.75rem; background: var(--bg-elevated); border: 1px solid var(--border-panel); font-family: var(--font-mono); font-size: 0.74rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                    <span style="color: var(--text-muted); font-weight: 700;">PONTOS DE CRIAÇÃO:</span>
-                    <select id="char-gameLevel" class="field-input identity-field audit-level-select" data-field="gameLevel" title="Nível de Jogo / Pontos de Criação">
-                      <option value="ganger">GANGUE (GANGER)</option>
-                      <option value="street_runner" selected>INCURSOR DE RUA (PADRÃO)</option>
-                      <option value="prime_runner">INCURSOR DE PRESTÍGIO (PRIME RUNNER)</option>
-                    </select>
-                    <span id="audit-attr-points" class="sys-tag" style="color: var(--term-green);">ATRIBUTOS: 0 / 16</span>
-                    <span id="audit-skill-points" class="sys-tag" style="color: var(--term-cyan);">PERÍCIAS: 0 / 12</span>
+                  <div id="creation-audit-strip" class="creation-audit-strip bracket-box" style="padding: 0.45rem 0.75rem; background: var(--bg-elevated); border: 1px solid var(--border-panel); font-family: var(--font-mono); font-size: 0.74rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem;">
+                    <div class="creation-audit-left" style="display: flex; align-items: center; gap: 0.65rem; flex: 1; min-width: 220px; flex-wrap: wrap;">
+                      <span style="color: var(--text-muted); font-weight: 700; white-space: nowrap;">PONTOS DE CRIAÇÃO:</span>
+                      <select id="char-gameLevel" class="field-input identity-field audit-level-select" data-field="gameLevel" title="Nível de Jogo / Pontos de Criação" style="flex: 1; min-width: 180px;">
+                        <option value="ganger">GANGUE (GANGER)</option>
+                        <option value="street_runner" selected>INCURSOR DE RUA (PADRÃO)</option>
+                        <option value="prime_runner">INCURSOR DE PRESTÍGIO (PRIME RUNNER)</option>
+                      </select>
+                    </div>
+                    <div class="creation-audit-tags" style="display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-end; justify-content: center; flex-shrink: 0; min-width: 140px;">
+                      <span id="audit-attr-points" class="sys-tag" style="color: var(--term-green); width: 100%; text-align: center; box-sizing: border-box;">ATRIBUTOS: 0 / 16</span>
+                      <span id="audit-skill-points" class="sys-tag" style="color: var(--term-cyan); width: 100%; text-align: center; box-sizing: border-box;">PERÍCIAS: 0 / 12</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -373,30 +378,49 @@
               </div>
               <div class="term-panel-body" style="padding: 0.65rem 0.85rem;">
                 <div class="monitors-container">
+                  <!-- Banner quando sem armadura -->
+                  <div id="unarmored-alert-banner" class="unarmored-alert-banner bracket-box" style="display: flex;">
+                    <div class="unarmored-alert-content">
+                      <div class="unarmored-alert-badge">⛉</div>
+                      <div class="unarmored-alert-text">
+                        <div class="unarmored-alert-title">// SEM ARMADURA</div>
+                      </div>
+                    </div>
+                    <div class="unarmored-alert-actions">
+                      <button type="button" id="btn-equip-armor-modal" class="btn-term btn-term-sm btn-term-primary" title="Equipar armadura">
+                        + EQUIPAR ARMADURA
+                      </button>
+                    </div>
+                  </div>
+
                   <!-- Monitor de Armadura -->
-                  <div class="condition-monitor-card track-armor">
+                  <div class="condition-monitor-card track-armor" id="card-track-armor" style="display: none;">
                     <div class="condition-monitor-header">
                       <div class="condition-title-group">
                         <span class="condition-icon-badge">⛉</span>
                         <div class="condition-title-text">
                           <span class="name" style="color: var(--term-amber);">MONITOR DE ARMADURA</span>
+                          <span id="armor-equipped-subtitle" class="armor-track-subtitle" style="font-size: 0.68rem; color: var(--text-dim); display: block; font-family: var(--font-mono); margin-top: 2px;">SEM ARMADURA</span>
                         </div>
                       </div>
                       <div class="condition-metrics">
                         <div class="armor-max-control">
                           <span class="armor-max-label">MÁX</span>
                           <span class="stepper-tactical armor-max-stepper"
-                            title="Ajustar o número máximo de caixas de armadura">
+                            title="Ajustar o número máximo de caixas de armadura (0 oculta o monitor)">
                             <button type="button" class="btn-armor-max-dec"
                               aria-label="Diminuir máximo de armadura">−</button>
-                            <input id="armor-rating-input" class="armor-max-input" type="number" min="1" max="30" step="1"
-                              value="9" inputmode="numeric" aria-label="Máximo de caixas do Monitor de Armadura" />
+                            <input id="armor-rating-input" class="armor-max-input" type="number" min="0" max="30" step="1"
+                              value="0" inputmode="numeric" aria-label="Máximo de caixas do Monitor de Armadura" />
                             <button type="button" class="btn-armor-max-inc"
                               aria-label="Aumentar máximo de armadura">+</button>
                           </span>
-                          <span id="val-armor-count" class="sys-tag armor-max-count" style="color: var(--term-amber);">0 / 9</span>
+                          <span id="val-armor-count" class="sys-tag armor-max-count" style="color: var(--term-amber);">0 / 0</span>
                         </div>
-                        <span id="armor-status-pill" class="condition-status-pill pill-status-ok">ÍNTEGRA</span>
+                        <button type="button" id="btn-open-armor-table" class="btn-term btn-term-sm" title="Escolher armadura" style="font-size: 0.7rem; padding: 0.2rem 0.55rem; color: var(--term-amber); border-color: rgba(255, 176, 0, 0.4);">
+                          TABELA
+                        </button>
+                        <span id="armor-status-pill" class="condition-status-pill pill-status-warn">DESPROTEGIDO</span>
                       </div>
                     </div>
                     <div id="track-armor-boxes" class="track-triplets-wrapper"></div>
@@ -521,12 +545,9 @@
               <div class="term-panel-title">
                 <span class="prefix">02.1 //</span> PERÍCIAS DE AÇÃO
               </div>
-              <span class="sys-tag" style="color: var(--term-green);">RESERVA</span>
+              <span id="tab-skills-header-points" class="sys-tag" style="color: var(--term-cyan); font-weight: 700;" title="Pontos de perícia gastos na criação">PERÍCIAS: 0 / 12</span>
             </div>
             <div class="term-panel-body">
-              <div
-                style="font-size: 0.78rem; font-family: var(--font-mono); color: var(--text-muted); margin-bottom: 1rem;">
-              </div>
               <div id="skills-list-container"></div>
             </div>
           </div>
@@ -539,9 +560,6 @@
               <button id="btn-add-ks" class="btn-term btn-term-sm">+ CONHECIMENTO</button>
             </div>
             <div class="term-panel-body">
-              <div
-                style="font-size: 0.78rem; font-family: var(--font-mono); color: var(--text-muted); margin-bottom: 0.85rem;">
-              </div>
               <div id="knowledge-skills-container"></div>
             </div>
           </div>
@@ -1039,6 +1057,39 @@
         <button type="button" id="btn-confirm-about-modal" class="btn-term btn-term-sm btn-term-primary" style="margin-left: auto;">
           FECHAR
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Seletor de Armaduras Oficiais (Pág. 68) -->
+  <div id="modal-armor-selector" class="modal-backdrop">
+    <div class="modal-window bracket-box modal-window-armor">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: var(--term-amber); font-size: 1.05rem;">
+          // SELEÇÃO DE ARMADURA
+        </h3>
+        <button id="btn-close-armor-modal" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem; max-height: 65vh; overflow-y: auto;">
+        <div class="armor-presets-grid" id="armor-presets-container">
+          <!-- Renderizado dinamicamente via OFFICIAL_SRA_ARMORS -->
+        </div>
+
+        <div style="margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px dashed var(--border-panel); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+          <span style="font-size: 0.75rem; font-family: var(--font-mono); color: var(--text-muted);">VALOR PERSONALIZADO:</span>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <input id="input-custom-armor-val" type="number" min="0" max="30" class="field-input" style="width: 70px; text-align: center; font-family: var(--font-mono); font-weight: 700; color: var(--term-amber);" placeholder="0" />
+            <button type="button" id="btn-apply-custom-armor" class="btn-term btn-term-sm">APLICAR</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <button type="button" id="btn-set-unarmored" class="btn-term btn-term-sm" style="color: var(--term-red); border-color: rgba(255, 59, 48, 0.4);">
+          SEM ARMADURA (0)
+        </button>
+        <button type="button" id="btn-close-armor-modal-footer" class="btn-term btn-term-sm">FECHAR</button>
       </div>
     </div>
   </div>

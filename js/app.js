@@ -14,6 +14,7 @@ import {
   renderThemeModal,
   openThemeModal,
   closeThemeModal,
+  renderArmorSelectorModal,
   initCyberSelects,
   syncCyberSelect,
   playTacticalSound
@@ -65,6 +66,7 @@ function bootTerminal() {
     setupNavigation();
     setupHeaderAndDataControls();
     setupThemeControls();
+    setupArmorControls();
     setupModals();
     setupDelegatedEvents();
     initCyberSelects();
@@ -297,6 +299,8 @@ function setupHeaderAndDataControls() {
   });
 
 
+
+
   // Criar novo personagem
   const handleNewRunner = () => {
     const alias = window.prompt("CRIAR NOVA FICHA // Digite o nome ou Nom de Guerre do Runner:", "Novo Runner");
@@ -522,6 +526,83 @@ function setupModals() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       document.querySelectorAll(".modal-backdrop.active").forEach(m => m.classList.remove("active"));
+    }
+  });
+}
+
+// Controle e eventos do seletor de armaduras (Pág. 68)
+function setupArmorControls() {
+  const modal = document.getElementById("modal-armor-selector");
+
+  const openArmorModal = () => {
+    const char = store.get();
+    renderArmorSelectorModal(char);
+    if (modal) modal.classList.add("active");
+    playTacticalSound("click");
+  };
+
+  const closeArmorModal = () => {
+    if (modal) modal.classList.remove("active");
+  };
+
+  document.getElementById("btn-equip-armor-modal")?.addEventListener("click", openArmorModal);
+  document.getElementById("btn-open-armor-table")?.addEventListener("click", openArmorModal);
+
+  document.getElementById("btn-close-armor-modal")?.addEventListener("click", closeArmorModal);
+  document.getElementById("btn-close-armor-modal-footer")?.addEventListener("click", closeArmorModal);
+
+  document.getElementById("armor-presets-container")?.addEventListener("click", (e) => {
+    const card = e.target.closest(".armor-card-option");
+    if (!card) return;
+    const rating = parseInt(card.getAttribute("data-armor-rating"), 10);
+    const name = card.getAttribute("data-armor-name") || "";
+    store.update(char => {
+      if (!char.condition) char.condition = {};
+      char.condition.armorRating = rating;
+      char.condition.armorName = name;
+      if (rating === 0) {
+        char.condition.armorDamage = 0;
+      }
+    });
+    closeArmorModal();
+    playTacticalSound("click");
+    if (rating === 0) {
+      showToast("SEM ARMADURA", "info");
+    } else {
+      showToast(`ARMADURA EQUIPADA // ${name.toUpperCase()} (${rating})`, "info");
+    }
+  });
+
+  document.getElementById("btn-set-unarmored")?.addEventListener("click", () => {
+    store.update(char => {
+      if (!char.condition) char.condition = {};
+      char.condition.armorRating = 0;
+      char.condition.armorName = "Sem Armadura";
+      char.condition.armorDamage = 0;
+    });
+    closeArmorModal();
+    playTacticalSound("click");
+    showToast("SEM ARMADURA", "info");
+  });
+
+  document.getElementById("btn-apply-custom-armor")?.addEventListener("click", () => {
+    const input = document.getElementById("input-custom-armor-val");
+    const raw = parseInt(input?.value, 10);
+    const rating = isNaN(raw) ? 0 : Math.max(0, Math.min(30, raw));
+    store.update(char => {
+      if (!char.condition) char.condition = {};
+      char.condition.armorRating = rating;
+      char.condition.armorName = rating === 0 ? "Sem Armadura" : `Armadura Personalizada (${rating})`;
+      if (rating === 0) {
+        char.condition.armorDamage = 0;
+      }
+    });
+    closeArmorModal();
+    playTacticalSound("click");
+    if (rating === 0) {
+      showToast("SEM ARMADURA", "info");
+    } else {
+      showToast(`ARMADURA PERSONALIZADA // CLASSIFICAÇÃO ${rating}`, "info");
     }
   });
 }
@@ -1345,7 +1426,8 @@ function setupDelegatedEvents() {
         const key = `${track}Damage`;
         const derived = store.getDerived();
         const maxKey = track === "armor" ? "armorMax" : (track === "physical" ? "physMax" : "stunMax");
-        const max = derived[maxKey] || 10;
+        const max = derived[maxKey] !== undefined ? derived[maxKey] : 10;
+        if (max <= 0) return;
         char.condition[key] = Math.min(max, (char.condition[key] || 0) + 1);
       });
       return;
@@ -1370,7 +1452,8 @@ function setupDelegatedEvents() {
     if (target.classList.contains("btn-armor-max-inc")) {
       store.update(char => {
         if (!char.condition) char.condition = {};
-        const cur = Math.max(1, Number(char.condition.armorRating) || 9);
+        const raw = char.condition.armorRating;
+        const cur = (raw !== undefined && raw !== null && raw !== "") ? Math.max(0, Number(raw) || 0) : 0;
         char.condition.armorRating = Math.min(30, cur + 1);
       });
       return;
@@ -1378,10 +1461,14 @@ function setupDelegatedEvents() {
     if (target.classList.contains("btn-armor-max-dec")) {
       store.update(char => {
         if (!char.condition) char.condition = {};
-        const cur = Math.max(1, Number(char.condition.armorRating) || 9);
-        const newVal = Math.max(1, cur - 1);
+        const raw = char.condition.armorRating;
+        const cur = (raw !== undefined && raw !== null && raw !== "") ? Math.max(0, Number(raw) || 0) : 0;
+        const newVal = Math.max(0, cur - 1);
         char.condition.armorRating = newVal;
-        if ((char.condition.armorDamage || 0) > newVal) {
+        if (newVal === 0) {
+          char.condition.armorDamage = 0;
+          char.condition.armorName = "Sem Armadura";
+        } else if ((char.condition.armorDamage || 0) > newVal) {
           char.condition.armorDamage = newVal;
         }
       });
@@ -1521,11 +1608,17 @@ function setupDelegatedEvents() {
 
     // Campo de armadura máxima
     if (target.id === "armor-rating-input" || target.classList.contains("armor-max-input")) {
-      const val = Math.max(1, Math.min(30, parseInt(target.value, 10) || 1));
+      const rawVal = parseInt(target.value, 10);
+      const val = isNaN(rawVal) ? 0 : Math.max(0, Math.min(30, rawVal));
       store.update(char => {
         if (!char.condition) char.condition = {};
         char.condition.armorRating = val;
-        char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
+        if (val === 0) {
+          char.condition.armorDamage = 0;
+          char.condition.armorName = "Sem Armadura";
+        } else {
+          char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
+        }
       }, true, typingMeta);
       return;
     }

@@ -367,6 +367,17 @@
     return char;
   }
 
+  const OFFICIAL_SRA_ARMORS = [
+    { name: "Sem Armadura", rating: 0, skillMod: 0 },
+    { name: "Roupas Executivas Actioneer", rating: 6, skillMod: 1 },
+    { name: "Roupa Blindada", rating: 6, skillMod: 1 },
+    { name: "Jaqueta de Sintcouro", rating: 6, skillMod: 1 },
+    { name: "Colete Blindado", rating: 9, skillMod: 0 },
+    { name: "Casacão Revestido", rating: 9, skillMod: 0 },
+    { name: "Jaqueta Blindada", rating: 12, skillMod: -1 },
+    { name: "Armadura Corporal", rating: 12, skillMod: -1 }
+  ];
+
   const OFFICIAL_SRA_WEAPONS = [
     // Armas de combate corpo a corpo
     { name: "Desarmado", category: "Combate Corpo a Corpo", damage: "FOR/2", range: "Perto OK, Afastado —, Distante —", notes: "Ataque corpo a corpo desarmado" },
@@ -434,7 +445,8 @@
         physicalDamage: 0,
         stunDamage: 0,
         armorDamage: 0,
-        armorRating: 9,
+        armorRating: 0,
+        armorName: "Sem Armadura",
         edgeCurrent: 2
       },
       // Lances e disposições
@@ -529,7 +541,14 @@
 
   // Monitor de Armadura: armadura base + bônus de metatipo e ciberware
   function calculateArmorTrackMax(charData) {
-    let baseArmor = Number(charData?.condition?.armorRating) || 9;
+    const raw = charData?.condition?.armorRating;
+    let baseArmor = (raw !== undefined && raw !== null && raw !== "") ? Number(raw) : 0;
+    if (isNaN(baseArmor)) baseArmor = 0;
+
+    // Personagem sem armadura equipada (0 caixas = monitor oculto)
+    if (baseArmor <= 0) {
+      return 0;
+    }
 
     // Bônus de Troll (+3 de armadura natural)
     if (charData?.character?.metatype === "Troll") {
@@ -2310,7 +2329,7 @@
             <div><span class="label">METATIPO:</span> <strong>${escapeHtml(meta)}</strong></div>
             <div><span class="label">ARQUÉTIPO:</span> <strong>${escapeHtml(arch)}</strong></div>
             <div><span class="label">KARMA:</span> <strong style="color: var(--term-purple);">${karma}</strong></div>
-            <div><span class="label">NUYEN:</span> <strong style="color: var(--term-amber);">¥${nuyen}</strong></div>
+            <div><span class="label">NEOIENES:</span> <strong style="color: var(--term-amber);">¥${nuyen}</strong></div>
             <div><span class="label">ÚLTIMA ATUALIZAÇÃO:</span> <span>${updateTime}</span></div>
           </div>
         </div>
@@ -2371,6 +2390,52 @@
     }).join("");
   }
 
+  // Atualiza o resumo e marcadores dos pontos de criação (Atributos, Perícias, Amps)
+  function updateCreationPointsAudit(char, derived) {
+    const cp = derived?.creationPoints;
+    if (!cp) return;
+
+    const auditLevel = document.getElementById("char-gameLevel");
+    const auditAttr = document.getElementById("audit-attr-points");
+    const auditSkill = document.getElementById("audit-skill-points");
+    const auditAmp = document.getElementById("audit-amp-points");
+
+    if (auditLevel && document.activeElement !== auditLevel) {
+      auditLevel.value = char.character?.gameLevel || "street_runner";
+      syncCyberSelect(auditLevel);
+    }
+
+    if (auditAttr) {
+      auditAttr.textContent = `ATRIBUTOS: ${cp.attrPointsSpent} / ${cp.attrPointsMax}`;
+      auditAttr.style.color = cp.attrPointsSpent > cp.attrPointsMax ? "var(--term-red)" : (cp.attrPointsSpent === cp.attrPointsMax ? "var(--term-green)" : "var(--term-amber)");
+    }
+    if (auditSkill) {
+      auditSkill.textContent = `PERÍCIAS: ${cp.skillPointsSpent} / ${cp.skillPointsMax}`;
+      auditSkill.style.color = cp.skillPointsSpent > cp.skillPointsMax ? "var(--term-red)" : (cp.skillPointsSpent === cp.skillPointsMax ? "var(--term-green)" : "var(--term-cyan)");
+    }
+    if (auditAmp) {
+      auditAmp.textContent = `AMPS: ${cp.ampPointsSpent} / ${cp.ampPointsMax}`;
+      auditAmp.style.color = cp.ampPointsSpent > cp.ampPointsMax ? "var(--term-red)" : (cp.ampPointsSpent === cp.ampPointsMax ? "var(--term-green)" : "var(--term-purple)");
+    }
+
+    // Marcador de perícias no cabeçalho da Aba 2 (Perícias)
+    const tabSkillsHeader = document.getElementById("tab-skills-header-points");
+    if (tabSkillsHeader) {
+      const isMatch = cp.skillPointsSpent === cp.skillPointsMax;
+      const isOver = cp.skillPointsSpent > cp.skillPointsMax;
+      tabSkillsHeader.textContent = `PERÍCIAS: ${cp.skillPointsSpent} / ${cp.skillPointsMax}`;
+      tabSkillsHeader.style.color = isOver ? "var(--term-red)" : (isMatch ? "var(--term-green)" : "var(--term-cyan)");
+      tabSkillsHeader.style.border = isMatch ? "1px solid var(--term-green-border)" : (isOver ? "1px solid var(--term-red)" : "1px solid var(--border-panel)");
+      tabSkillsHeader.style.boxShadow = isMatch ? "0 0 8px rgba(var(--term-green-rgb), 0.3)" : (isOver ? "0 0 8px rgba(255, 30, 68, 0.4)" : "none");
+      if (cp.armorSkillMod !== 0) {
+        const modSign = cp.armorSkillMod > 0 ? `+${cp.armorSkillMod}` : `${cp.armorSkillMod}`;
+        tabSkillsHeader.title = `Pontos de perícia na criação (${cp.gameLevel.skillPoints} base ${modSign} armadura)`;
+      } else {
+        tabSkillsHeader.title = `Pontos de perícia na criação (${cp.gameLevel.skillPoints} disponíveis)`;
+      }
+    }
+  }
+
   // Atualiza os elementos da tela quando os dados mudam
   function renderApp(char, derived, eventMeta = {}) {
     if (!char) return;
@@ -2410,6 +2475,7 @@
           if (poolBox) poolBox.textContent = `${pool}d6`;
           if (rollBtn) rollBtn.setAttribute("data-pool", pool);
         }
+        updateCreationPointsAudit(char, derived);
       }
       // Atualiza a essência se o custo mudou
       if (target && target.classList.contains("amp-ess-input")) {
@@ -2439,32 +2505,8 @@
     const currentEdge = char.condition?.edgeCurrent ?? 1;
     if (edgeVal) edgeVal.textContent = currentEdge;
 
-    // Atualiza o resumo dos pontos de criação
-    const cp = derived.creationPoints;
-    if (cp) {
-      const auditLevel = document.getElementById("char-gameLevel");
-      const auditAttr = document.getElementById("audit-attr-points");
-      const auditSkill = document.getElementById("audit-skill-points");
-      const auditAmp = document.getElementById("audit-amp-points");
-
-      if (auditLevel && document.activeElement !== auditLevel) {
-        auditLevel.value = char.character?.gameLevel || "street_runner";
-        syncCyberSelect(auditLevel);
-      }
-
-      if (auditAttr) {
-        auditAttr.textContent = `ATRIBUTOS: ${cp.attrPointsSpent} / ${cp.attrPointsMax}`;
-        auditAttr.style.color = cp.attrPointsSpent > cp.attrPointsMax ? "var(--term-red)" : (cp.attrPointsSpent === cp.attrPointsMax ? "var(--term-green)" : "var(--term-amber)");
-      }
-      if (auditSkill) {
-        auditSkill.textContent = `PERÍCIAS: ${cp.skillPointsSpent} / ${cp.skillPointsMax}`;
-        auditSkill.style.color = cp.skillPointsSpent > cp.skillPointsMax ? "var(--term-red)" : (cp.skillPointsSpent === cp.skillPointsMax ? "var(--term-green)" : "var(--term-cyan)");
-      }
-      if (auditAmp) {
-        auditAmp.textContent = `AMPS: ${cp.ampPointsSpent} / ${cp.ampPointsMax}`;
-        auditAmp.style.color = cp.ampPointsSpent > cp.ampPointsMax ? "var(--term-red)" : (cp.ampPointsSpent === cp.ampPointsMax ? "var(--term-green)" : "var(--term-purple)");
-      }
-    }
+    // Atualiza o resumo e marcadores dos pontos de criação
+    updateCreationPointsAudit(char, derived);
 
     // Dados do personagem e lances
     renderOverviewTab(char);
@@ -3022,10 +3064,53 @@
       woundVal.style.color = penalty < 0 ? "var(--term-red)" : "var(--term-green)";
     }
 
-    // Sincroniza o valor de armadura
+    // Sincroniza o valor de armadura base no input numérico
     const armorRatingInput = document.getElementById("armor-rating-input");
     if (armorRatingInput && document.activeElement !== armorRatingInput) {
-      armorRatingInput.value = Math.max(1, Number(char.condition?.armorRating) || 9);
+      const raw = char.condition?.armorRating;
+      const baseVal = (raw !== undefined && raw !== null && raw !== "") ? Math.max(0, Number(raw) || 0) : 0;
+      armorRatingInput.value = baseVal;
+    }
+
+    // Visibilidade do Monitor de Armadura vs Alerta Desprotegido
+    const unarmoredBanner = document.getElementById("unarmored-alert-banner");
+    const armorCard = document.getElementById("card-track-armor");
+    const isUnarmored = (derived.armorMax <= 0);
+
+    if (unarmoredBanner && armorCard) {
+      if (isUnarmored) {
+        unarmoredBanner.style.display = "flex";
+        armorCard.style.display = "none";
+      } else {
+        unarmoredBanner.style.display = "none";
+        armorCard.style.display = "";
+      }
+    }
+
+    // Subtítulo tático com o nome da armadura e bônus de metatipo
+    const armorSubtitle = document.getElementById("armor-equipped-subtitle");
+    if (armorSubtitle) {
+      const raw = char.condition?.armorRating;
+      const rating = (raw !== undefined && raw !== null && raw !== "") ? Math.max(0, Number(raw) || 0) : 0;
+      const isTroll = char.character?.metatype === "Troll";
+      let subText = "";
+      if (rating === 0) {
+        subText = "SEM ARMADURA";
+      } else if (char.condition?.armorName) {
+        subText = char.condition.armorName.toUpperCase();
+      } else if (rating === 6) {
+        subText = "ARMADURA LEVE (6) [+1 PERÍCIA]";
+      } else if (rating === 9) {
+        subText = "COLETE PADRÃO (9)";
+      } else if (rating === 12) {
+        subText = "ARMADURA PESADA (12) [-1 PERÍCIA]";
+      } else {
+        subText = `BLINDAGEM BASE: ${rating}`;
+      }
+      if (isTroll && rating > 0) {
+        subText += " [+3 NATURAL TROLL]";
+      }
+      armorSubtitle.textContent = subText;
     }
 
     // Monitores de dano divididos de 3 em 3 caixas
@@ -3047,9 +3132,12 @@
   function updateConditionPills(char, derived) {
     const armorPill = document.getElementById("armor-status-pill");
     const armorDmg = char.condition?.armorDamage || 0;
-    const armorMax = derived.armorMax || 9;
+    const armorMax = derived.armorMax || 0;
     if (armorPill) {
-      if (armorDmg === 0) {
+      if (armorMax <= 0) {
+        armorPill.textContent = "DESPROTEGIDO";
+        armorPill.className = "condition-status-pill pill-status-warn";
+      } else if (armorDmg === 0) {
         armorPill.textContent = "ÍNTEGRA";
         armorPill.className = "condition-status-pill pill-status-ok";
       } else if (armorDmg >= armorMax) {
@@ -3113,6 +3201,11 @@
     if (counter) counter.textContent = `${currentDamage} / ${maxBoxes}`;
     if (!container) return;
 
+    if (maxBoxes <= 0) {
+      container.innerHTML = "";
+      return;
+    }
+
     let tripletsHtml = "";
     let currentTripletCells = "";
 
@@ -3140,6 +3233,44 @@
     }
 
     container.innerHTML = tripletsHtml;
+  }
+
+  function renderArmorSelectorModal(char) {
+    const container = document.getElementById("armor-presets-container");
+    if (!container) return;
+
+    const raw = char?.condition?.armorRating;
+    const currentRating = (raw !== undefined && raw !== null && raw !== "") ? Math.max(0, Number(raw) || 0) : 0;
+    const currentName = char?.condition?.armorName || "";
+
+    container.innerHTML = OFFICIAL_SRA_ARMORS.map(arm => {
+      const isSelected = (currentRating === arm.rating) && (!currentName || currentName === arm.name || (currentRating === 0 && arm.rating === 0));
+      return `
+        <div 
+          class="armor-card-option ${isSelected ? "active" : ""}" 
+          data-armor-rating="${arm.rating}" 
+          data-armor-name="${escapeHtml(arm.name)}"
+          role="button"
+          tabindex="0"
+        >
+          <div class="armor-card-header">
+            <div class="armor-card-title">${escapeHtml(arm.name)}</div>
+            <div class="armor-card-rating">${arm.rating === 0 ? "SEM ARMADURA" : `MÁX: ${arm.rating}`}</div>
+          </div>
+          <div class="armor-card-badges">
+            ${arm.skillMod > 0 ? `<span class="badge-skill-bonus">+${arm.skillMod} Ponto de Perícia</span>` : ""}
+            ${arm.skillMod < 0 ? `<span class="badge-skill-penalty">${arm.skillMod} Ponto de Perícia</span>` : ""}
+            ${arm.rating === 9 ? `<span class="badge-skill-neutral">Padrão</span>` : ""}
+            ${arm.rating === 0 ? `<span class="badge-skill-zero">Desprotegido</span>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const customInput = document.getElementById("input-custom-armor-val");
+    if (customInput) {
+      customInput.value = currentRating;
+    }
   }
 
 
@@ -3766,6 +3897,7 @@
       setupNavigation();
       setupHeaderAndDataControls();
       setupThemeControls();
+      setupArmorControls();
       setupModals();
       setupDelegatedEvents();
       initCyberSelects();
@@ -3998,6 +4130,8 @@
     });
 
 
+
+
     // Criar novo personagem
     const handleNewRunner = () => {
       const alias = window.prompt("CRIAR NOVA FICHA // Digite o nome ou Nom de Guerre do Runner:", "Novo Runner");
@@ -4223,6 +4357,83 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         document.querySelectorAll(".modal-backdrop.active").forEach(m => m.classList.remove("active"));
+      }
+    });
+  }
+
+  // Controle e eventos do seletor de armaduras (Pág. 68)
+  function setupArmorControls() {
+    const modal = document.getElementById("modal-armor-selector");
+
+    const openArmorModal = () => {
+      const char = store.get();
+      renderArmorSelectorModal(char);
+      if (modal) modal.classList.add("active");
+      playTacticalSound("click");
+    };
+
+    const closeArmorModal = () => {
+      if (modal) modal.classList.remove("active");
+    };
+
+    document.getElementById("btn-equip-armor-modal")?.addEventListener("click", openArmorModal);
+    document.getElementById("btn-open-armor-table")?.addEventListener("click", openArmorModal);
+
+    document.getElementById("btn-close-armor-modal")?.addEventListener("click", closeArmorModal);
+    document.getElementById("btn-close-armor-modal-footer")?.addEventListener("click", closeArmorModal);
+
+    document.getElementById("armor-presets-container")?.addEventListener("click", (e) => {
+      const card = e.target.closest(".armor-card-option");
+      if (!card) return;
+      const rating = parseInt(card.getAttribute("data-armor-rating"), 10);
+      const name = card.getAttribute("data-armor-name") || "";
+      store.update(char => {
+        if (!char.condition) char.condition = {};
+        char.condition.armorRating = rating;
+        char.condition.armorName = name;
+        if (rating === 0) {
+          char.condition.armorDamage = 0;
+        }
+      });
+      closeArmorModal();
+      playTacticalSound("click");
+      if (rating === 0) {
+        showToast("SEM ARMADURA", "info");
+      } else {
+        showToast(`ARMADURA EQUIPADA // ${name.toUpperCase()} (${rating})`, "info");
+      }
+    });
+
+    document.getElementById("btn-set-unarmored")?.addEventListener("click", () => {
+      store.update(char => {
+        if (!char.condition) char.condition = {};
+        char.condition.armorRating = 0;
+        char.condition.armorName = "Sem Armadura";
+        char.condition.armorDamage = 0;
+      });
+      closeArmorModal();
+      playTacticalSound("click");
+      showToast("SEM ARMADURA", "info");
+    });
+
+    document.getElementById("btn-apply-custom-armor")?.addEventListener("click", () => {
+      const input = document.getElementById("input-custom-armor-val");
+      const raw = parseInt(input?.value, 10);
+      const rating = isNaN(raw) ? 0 : Math.max(0, Math.min(30, raw));
+      store.update(char => {
+        if (!char.condition) char.condition = {};
+        char.condition.armorRating = rating;
+        char.condition.armorName = rating === 0 ? "Sem Armadura" : `Armadura Personalizada (${rating})`;
+        if (rating === 0) {
+          char.condition.armorDamage = 0;
+        }
+      });
+      closeArmorModal();
+      playTacticalSound("click");
+      if (rating === 0) {
+        showToast("SEM ARMADURA", "info");
+      } else {
+        showToast(`ARMADURA PERSONALIZADA // CLASSIFICAÇÃO ${rating}`, "info");
       }
     });
   }
@@ -5046,7 +5257,8 @@
           const key = `${track}Damage`;
           const derived = store.getDerived();
           const maxKey = track === "armor" ? "armorMax" : (track === "physical" ? "physMax" : "stunMax");
-          const max = derived[maxKey] || 10;
+          const max = derived[maxKey] !== undefined ? derived[maxKey] : 10;
+          if (max <= 0) return;
           char.condition[key] = Math.min(max, (char.condition[key] || 0) + 1);
         });
         return;
@@ -5071,7 +5283,8 @@
       if (target.classList.contains("btn-armor-max-inc")) {
         store.update(char => {
           if (!char.condition) char.condition = {};
-          const cur = Math.max(1, Number(char.condition.armorRating) || 9);
+          const raw = char.condition.armorRating;
+          const cur = (raw !== undefined && raw !== null && raw !== "") ? Math.max(0, Number(raw) || 0) : 0;
           char.condition.armorRating = Math.min(30, cur + 1);
         });
         return;
@@ -5079,10 +5292,14 @@
       if (target.classList.contains("btn-armor-max-dec")) {
         store.update(char => {
           if (!char.condition) char.condition = {};
-          const cur = Math.max(1, Number(char.condition.armorRating) || 9);
-          const newVal = Math.max(1, cur - 1);
+          const raw = char.condition.armorRating;
+          const cur = (raw !== undefined && raw !== null && raw !== "") ? Math.max(0, Number(raw) || 0) : 0;
+          const newVal = Math.max(0, cur - 1);
           char.condition.armorRating = newVal;
-          if ((char.condition.armorDamage || 0) > newVal) {
+          if (newVal === 0) {
+            char.condition.armorDamage = 0;
+            char.condition.armorName = "Sem Armadura";
+          } else if ((char.condition.armorDamage || 0) > newVal) {
             char.condition.armorDamage = newVal;
           }
         });
@@ -5222,11 +5439,17 @@
 
       // Campo de armadura máxima
       if (target.id === "armor-rating-input" || target.classList.contains("armor-max-input")) {
-        const val = Math.max(1, Math.min(30, parseInt(target.value, 10) || 1));
+        const rawVal = parseInt(target.value, 10);
+        const val = isNaN(rawVal) ? 0 : Math.max(0, Math.min(30, rawVal));
         store.update(char => {
           if (!char.condition) char.condition = {};
           char.condition.armorRating = val;
-          char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
+          if (val === 0) {
+            char.condition.armorDamage = 0;
+            char.condition.armorName = "Sem Armadura";
+          } else {
+            char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
+          }
         }, true, typingMeta);
         return;
       }

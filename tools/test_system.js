@@ -182,6 +182,86 @@ if (loadedSettings.themeId !== "crimson") {
 }
 console.log("  OK: Settings gravadas e restauradas com sucesso.");
 
+// Teste 4: Regras de Armadura (Shadowrun: Anarchy - Pág. 68)
+console.log("\n[TESTE 4] Teste unitário das regras de armadura e ocultação de monitor...");
+const constsPath = path.resolve("js/constants.js");
+const constsCode = fs.readFileSync(constsPath, "utf8");
+const rulesPath = path.resolve("js/rules.js");
+const rulesCode = fs.readFileSync(rulesPath, "utf8");
+// Wrapper para rodar em Node sem ES imports nativos
+const rulesSandbox = {};
+const constsCleaned = constsCode
+  .replace(/import\s+[\s\S]*?from\s+[\'"][^\'"]+[\'"];?/g, "")
+  .replace(/export\s+(function|const|let|var)\s+/g, "$1 ");
+const rulesCleaned = rulesCode
+  .replace(/import\s+[\s\S]*?from\s+[\'"][^\'"]+[\'"];?/g, "")
+  .replace(/export\s+(function|const|let|var)\s+/g, "$1 ");
+vm.runInNewContext(constsCleaned + "\n" + rulesCleaned + `
+;this.calculateArmorTrackMax = calculateArmorTrackMax;
+this.calculateCreationPointsSpent = calculateCreationPointsSpent;
+this.createDefaultCharacter = createDefaultCharacter;
+`, rulesSandbox);
+
+// 4.0: Personagem padrão inicia sem armadura (armorRating: 0)
+const defaultChar = rulesSandbox.createDefaultCharacter();
+if (defaultChar.condition.armorRating !== 0) {
+  console.error(`ERRO: createDefaultCharacter deveria inicializar armorRating com 0, retornou: ${defaultChar.condition.armorRating}`);
+  process.exit(1);
+}
+console.log("  OK: Ficha nova/padrão inicia vazia sem armadura (armorRating: 0).");
+
+// 4.1: Personagem sem armadura (armorRating: 0) -> deve retornar 0
+const unarmoredChar = { condition: { armorRating: 0 }, character: { metatype: "Human" } };
+const maxUnarmored = rulesSandbox.calculateArmorTrackMax(unarmoredChar);
+if (maxUnarmored !== 0) {
+  console.error(`ERRO: calculateArmorTrackMax para armorRating 0 deveria ser 0, retornou: ${maxUnarmored}`);
+  process.exit(1);
+}
+console.log("  OK: Personagem sem armadura (armorRating 0) resulta em 0 caixas no monitor.");
+
+// 4.2: Personagem com armadura leve (armorRating: 6) -> 6 caixas
+const lightArmorChar = { condition: { armorRating: 6 }, character: { metatype: "Human" } };
+const maxLight = rulesSandbox.calculateArmorTrackMax(lightArmorChar);
+if (maxLight !== 6) {
+  console.error(`ERRO: calculateArmorTrackMax para armorRating 6 deveria ser 6, retornou: ${maxLight}`);
+  process.exit(1);
+}
+console.log("  OK: Armadura leve (6) resulta em 6 caixas.");
+
+// 4.3: Troll com armadura padrão (armorRating: 9) -> 9 + 3 = 12 caixas
+const trollChar = { condition: { armorRating: 9 }, character: { metatype: "Troll" } };
+const maxTroll = rulesSandbox.calculateArmorTrackMax(trollChar);
+if (maxTroll !== 12) {
+  console.error(`ERRO: Troll com armadura 9 deveria ter 12 caixas, retornou: ${maxTroll}`);
+  process.exit(1);
+}
+console.log("  OK: Troll com armadura 9 recebe +3 caixas de armadura natural (total: 12).");
+
+// 4.4: Modificadores de perícia na criação de personagem
+const charArm6 = { condition: { armorRating: 6 }, character: { metatype: "Human", level: "street_runner" }, skills: [] };
+const pts6 = rulesSandbox.calculateCreationPointsSpent(charArm6);
+if (pts6.armorSkillMod !== 1) {
+  console.error(`ERRO: Armadura 6 deveria conceder +1 ponto de perícia, retornou: ${pts6.armorSkillMod}`);
+  process.exit(1);
+}
+console.log("  OK: Armadura de classificação 6 concede +1 ponto de perícia.");
+
+const charArm12 = { condition: { armorRating: 12 }, character: { metatype: "Human", level: "street_runner" }, skills: [] };
+const pts12 = rulesSandbox.calculateCreationPointsSpent(charArm12);
+if (pts12.armorSkillMod !== -1) {
+  console.error(`ERRO: Armadura 12 deveria impor -1 ponto de perícia, retornou: ${pts12.armorSkillMod}`);
+  process.exit(1);
+}
+console.log("  OK: Armadura pesada de classificação 12 impõe penalidade de -1 ponto de perícia.");
+
+const charArm0 = { condition: { armorRating: 0 }, character: { metatype: "Human", level: "street_runner" }, skills: [] };
+const pts0 = rulesSandbox.calculateCreationPointsSpent(charArm0);
+if (pts0.armorSkillMod !== 0) {
+  console.error(`ERRO: Sem armadura (0) não deveria alterar pontos de perícia, retornou: ${pts0.armorSkillMod}`);
+  process.exit(1);
+}
+console.log("  OK: Personagem sem armadura (0) possui modificador neutro (0) de perícia.");
+
 // Limpeza da pasta de testes
 try {
   fs.rmSync(testDir, { recursive: true, force: true });

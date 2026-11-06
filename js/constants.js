@@ -359,6 +359,17 @@ export function normalizeCharacterSkills(rawChar) {
   return char;
 }
 
+export const OFFICIAL_SRA_ARMORS = [
+  { name: "Sem Armadura", rating: 0, skillMod: 0 },
+  { name: "Roupas Executivas Actioneer", rating: 6, skillMod: 1 },
+  { name: "Roupa Blindada", rating: 6, skillMod: 1 },
+  { name: "Jaqueta de Sintcouro", rating: 6, skillMod: 1 },
+  { name: "Colete Blindado", rating: 9, skillMod: 0 },
+  { name: "Casacão Revestido", rating: 9, skillMod: 0 },
+  { name: "Jaqueta Blindada", rating: 12, skillMod: -1 },
+  { name: "Armadura Corporal", rating: 12, skillMod: -1 }
+];
+
 export const OFFICIAL_SRA_WEAPONS = [
   // Armas de combate corpo a corpo
   { name: "Desarmado", category: "Combate Corpo a Corpo", damage: "FOR/2", range: "Perto OK, Afastado —, Distante —", notes: "Ataque corpo a corpo desarmado" },
@@ -426,7 +437,8 @@ export function createDefaultCharacter(customAlias = "") {
       physicalDamage: 0,
       stunDamage: 0,
       armorDamage: 0,
-      armorRating: 9,
+      armorRating: 0,
+      armorName: "Sem Armadura",
       edgeCurrent: 2
     },
     // Lances e disposições

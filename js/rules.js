@@ -64,7 +64,14 @@ export function calculateStunTrackMax(charData) {
 
 // Monitor de Armadura: armadura base + bônus de metatipo e ciberware
 export function calculateArmorTrackMax(charData) {
-  let baseArmor = Number(charData?.condition?.armorRating) || 9;
+  const raw = charData?.condition?.armorRating;
+  let baseArmor = (raw !== undefined && raw !== null && raw !== "") ? Number(raw) : 0;
+  if (isNaN(baseArmor)) baseArmor = 0;
+
+  // Personagem sem armadura equipada (0 caixas = monitor oculto)
+  if (baseArmor <= 0) {
+    return 0;
+  }
 
   // Bônus de Troll (+3 de armadura natural)
   if (charData?.character?.metatype === "Troll") {
