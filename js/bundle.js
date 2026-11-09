@@ -281,7 +281,7 @@
   }
 
 
-  // Normaliza as perícias e limpa dados legados ou vazios
+  // Normaliza o personagem garantindo integridade das estruturas sem apagar dados do usuário
   function normalizeCharacterSkills(rawChar) {
     if (!rawChar || typeof rawChar !== "object") return rawChar;
     let char = rawChar;
@@ -289,53 +289,36 @@
       char = JSON.parse(JSON.stringify(rawChar));
     } catch {}
 
-    if (char.character) {
-      if (char.character.alias === "Kage" || char.character.alias === "Novo Runner") char.character.alias = "";
-      if (char.character.name === "Kage" || char.character.name === "Novo Runner") char.character.name = "";
+    if (!char.character || typeof char.character !== "object") {
+      char.character = {};
     }
+    // Limpa apenas o mock de template legado "Kage"
+    if (char.character.alias === "Kage") char.character.alias = "";
+    if (char.character.name === "Kage") char.character.name = "";
 
     if (!Array.isArray(char.skills)) {
       char.skills = [];
-    } else {
-      // Se todas as perícias estiverem zeradas, reseta a lista
-      if (char.skills.length >= 20 && char.skills.every(s => (s.rating || 0) === 0 && !s.spec)) {
-        char.skills = [];
-      } else {
-        char.skills.forEach(s => {
-          if (s.name === "Nova Perícia") s.name = "";
-          if (s.description === "Perícia personalizada") s.description = "";
-        });
-      }
+    } else if (char.skills.length >= 20 && char.skills.every(s => (s.rating || 0) === 0 && !s.spec)) {
+      // Se for o template legado pré-preenchido com todas perícias zeradas
+      char.skills = [];
     }
 
-    if (Array.isArray(char.weapons)) {
-      char.weapons.forEach(w => {
-        if (w.name === "Nova Arma Registrada") w.name = "";
-        if (w.damage === "8F" && (w.range === "Perto OK, Afastado -2, Distante —" || !w.range)) {
-          w.damage = "";
-          w.range = "";
-        }
-      });
+    if (!Array.isArray(char.weapons)) {
+      char.weapons = [];
     }
 
-    if (Array.isArray(char.shadowAmps)) {
-      char.shadowAmps.forEach(a => {
-        if (a.name === "Nova Amplificação") a.name = "";
-        if (a.effect === "Especificações do efeito..." || a.effect === "Especificações técnicas e efeitos nas regras...") a.effect = "";
-      });
+    if (!Array.isArray(char.shadowAmps)) {
+      char.shadowAmps = [];
     }
 
-    if (Array.isArray(char.gear)) {
-      char.gear.forEach(g => {
-        if (g.name === "Novo Item") g.name = "";
-      });
+    if (!Array.isArray(char.gear)) {
+      char.gear = [];
     }
 
     if (!Array.isArray(char.vehicles)) {
       char.vehicles = [];
     } else {
       char.vehicles.forEach(v => {
-        if (v.name === "Novo Veículo" || v.name === "Novo Drone") v.name = "";
         if (typeof v.armorRating !== "number") v.armorRating = Number(v.armorRating) || 8;
         if (typeof v.armorDamage !== "number") v.armorDamage = Number(v.armorDamage) || 0;
         if (!v.pilotMode) v.pilotMode = "ra";
@@ -343,25 +326,20 @@
       });
     }
 
-    if (Array.isArray(char.contacts)) {
-      char.contacts.forEach(c => {
-        if (c.name === "Novo Contato") c.name = "";
-        if (c.role === "Fixer" && !c.notes) c.role = "";
-      });
+    if (!Array.isArray(char.contacts)) {
+      char.contacts = [];
     }
 
-    if (Array.isArray(char.knowledgeSkills)) {
-      char.knowledgeSkills.forEach(ks => {
-        if (ks.name === "Novo Conhecimento / Idioma") ks.name = "";
-      });
+    if (!Array.isArray(char.knowledgeSkills)) {
+      char.knowledgeSkills = [];
     }
 
-    if (Array.isArray(char.cues)) {
-      char.cues = char.cues.map(c => c === "Nova frase de efeito do runner..." ? "" : c);
+    if (!Array.isArray(char.cues)) {
+      char.cues = [];
     }
 
-    if (Array.isArray(char.dispositions)) {
-      char.dispositions = char.dispositions.map(d => d === "Novo traço de personalidade" ? "" : d);
+    if (!Array.isArray(char.dispositions)) {
+      char.dispositions = [];
     }
 
     return char;
@@ -4988,7 +4966,7 @@
         e.preventDefault();
         const newVeh = {
           id: `veh_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-          name: "Novo Veículo",
+          name: "",
           type: "vehicle",
           category: "Terrestre / Utilitário",
           handlingSkill: "pilot_ground",
@@ -5158,7 +5136,7 @@
             if (char.vehicles?.[vehIdx]) {
               if (!Array.isArray(char.vehicles[vehIdx].weapons)) char.vehicles[vehIdx].weapons = [];
               char.vehicles[vehIdx].weapons.push({
-                name: "Nova Arma Montada",
+                name: "",
                 damage: "8F",
                 range: "Perto OK, Afastado OK, Distante -2",
                 notes: ""
@@ -5308,29 +5286,89 @@
 
     });
 
-    // Edição de campos de texto e seleções
-    mainDeck.addEventListener("input", (e) => {
-      const target = e.target;
-      // Seleção de perícia de pilotagem e tipo operacional de veículo
+    // Função unificada para sincronizar edição de campos de texto e listas
+    const handleDeckInput = (target, isTyping) => {
+      if (!target) return;
+      const typingMeta = { isTyping, sourceTarget: target };
+
+      // 1. Armamentos embarcados em veículos/drones (usam data-veh-index e data-wep-index)
+      if (target.classList.contains("veh-wep-name")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+        if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+          store.update(char => {
+            if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+              char.vehicles[vehIdx].weapons[wepIdx].name = target.value;
+            }
+          }, true, typingMeta);
+        }
+        return;
+      }
+      if (target.classList.contains("veh-wep-dmg")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+        if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+          store.update(char => {
+            if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+              char.vehicles[vehIdx].weapons[wepIdx].damage = target.value;
+            }
+          }, true, typingMeta);
+        }
+        return;
+      }
+      if (target.classList.contains("veh-wep-range")) {
+        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+        if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+          store.update(char => {
+            if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+              char.vehicles[vehIdx].weapons[wepIdx].range = target.value;
+            }
+          }, true, typingMeta);
+        }
+        return;
+      }
+
+      // 2. Campo de armadura máxima
+      if (target.id === "armor-rating-input" || target.classList.contains("armor-max-input")) {
+        const rawVal = parseInt(target.value, 10);
+        const val = isNaN(rawVal) ? 0 : Math.max(0, Math.min(30, rawVal));
+        store.update(char => {
+          if (!char.condition) char.condition = {};
+          char.condition.armorRating = val;
+          if (val === 0) {
+            char.condition.armorDamage = 0;
+            char.condition.armorName = "Sem Armadura";
+          } else {
+            char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
+          }
+        }, true, typingMeta);
+        return;
+      }
+
+      // 3. Seleção de perícia de pilotagem e tipo operacional de veículo
       if (target.classList.contains("veh-skill-select")) {
         const idx = parseInt(target.getAttribute("data-index"), 10);
-        store.update(char => {
-          if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
-        });
+        if (!isNaN(idx)) {
+          store.update(char => {
+            if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
+          });
+        }
         return;
       }
       if (target.classList.contains("veh-type-select")) {
         const idx = parseInt(target.getAttribute("data-index"), 10);
-        store.update(char => {
-          if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
-        });
+        if (!isNaN(idx)) {
+          store.update(char => {
+            if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
+          });
+        }
         return;
       }
 
+      // 4. Campos com data-index
       const idx = parseInt(target.getAttribute("data-index"), 10);
       if (isNaN(idx)) return;
-
-      const typingMeta = { isTyping: true, sourceTarget: target };
 
       if (target.classList.contains("skill-spec-input")) {
         store.update(char => { if (char.skills?.[idx]) char.skills[idx].spec = target.value; }, true, typingMeta);
@@ -5357,7 +5395,7 @@
         return;
       }
       if (target.classList.contains("amp-ess-input")) {
-        store.update(char => { if (char.shadowAmps?.[idx]) char.shadowAmps[idx].essenceCost = parseFloat(target.value) || 0; }, true, typingMeta);
+        store.update(char => { if (char.shadowAmps?.[idx]) char.shadowAmps[idx].essenceCost = Math.max(0, parseFloat(target.value) || 0); }, true, typingMeta);
         return;
       }
       if (target.classList.contains("amp-effect-input")) {
@@ -5416,18 +5454,14 @@
         store.update(char => { if (char.contacts?.[idx]) char.contacts[idx].notes = target.value; }, true, typingMeta);
         return;
       }
-
-      // Campos de qualidades
       if (target.classList.contains("quality-name-input")) {
         store.update(char => {
           if (char.qualities?.[idx]) {
             char.qualities[idx].name = target.value;
-
           }
         }, true, typingMeta);
         return;
       }
-
       if (target.classList.contains("quality-effect-input")) {
         store.update(char => {
           if (char.qualities?.[idx]) {
@@ -5436,48 +5470,25 @@
         }, true, typingMeta);
         return;
       }
-
-      // Campo de armadura máxima
-      if (target.id === "armor-rating-input" || target.classList.contains("armor-max-input")) {
-        const rawVal = parseInt(target.value, 10);
-        const val = isNaN(rawVal) ? 0 : Math.max(0, Math.min(30, rawVal));
-        store.update(char => {
-          if (!char.condition) char.condition = {};
-          char.condition.armorRating = val;
-          if (val === 0) {
-            char.condition.armorDamage = 0;
-            char.condition.armorName = "Sem Armadura";
-          } else {
-            char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
-          }
-        }, true, typingMeta);
-        return;
-      }
-
-      // Campos de texto e especificações de Veículos e Drones
       if (target.classList.contains("veh-name-input")) {
-        const idx = parseInt(target.getAttribute("data-index"), 10);
         store.update(char => {
           if (char.vehicles?.[idx]) char.vehicles[idx].name = target.value;
         }, true, typingMeta);
         return;
       }
       if (target.classList.contains("veh-cat-input")) {
-        const idx = parseInt(target.getAttribute("data-index"), 10);
         store.update(char => {
           if (char.vehicles?.[idx]) char.vehicles[idx].category = target.value;
         }, true, typingMeta);
         return;
       }
       if (target.classList.contains("veh-notes-input")) {
-        const idx = parseInt(target.getAttribute("data-index"), 10);
         store.update(char => {
           if (char.vehicles?.[idx]) char.vehicles[idx].notes = target.value;
         }, true, typingMeta);
         return;
       }
       if (target.classList.contains("veh-armor-max-input")) {
-        const idx = parseInt(target.getAttribute("data-index"), 10);
         const val = Math.max(1, Math.min(40, parseInt(target.value, 10) || 1));
         store.update(char => {
           if (char.vehicles?.[idx]) {
@@ -5487,53 +5498,18 @@
         }, true, typingMeta);
         return;
       }
-      if (target.classList.contains("veh-wep-name")) {
-        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
-        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
-        store.update(char => {
-          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
-            char.vehicles[vehIdx].weapons[wepIdx].name = target.value;
-          }
-        }, true, typingMeta);
-        return;
-      }
-      if (target.classList.contains("veh-wep-dmg")) {
-        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
-        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
-        store.update(char => {
-          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
-            char.vehicles[vehIdx].weapons[wepIdx].damage = target.value;
-          }
-        }, true, typingMeta);
-        return;
-      }
-      if (target.classList.contains("veh-wep-range")) {
-        const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
-        const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
-        store.update(char => {
-          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
-            char.vehicles[vehIdx].weapons[wepIdx].range = target.value;
-          }
-        }, true, typingMeta);
-        return;
-      }
+    };
 
+    // Edição de campos de texto e seleções em tempo real
+    mainDeck.addEventListener("input", (e) => {
+      handleDeckInput(e.target, true);
     });
 
     mainDeck.addEventListener("change", (e) => {
       const target = e.target;
-
-      if (target.classList.contains("amp-ess-input")) {
-        const idx = parseInt(target.getAttribute("data-index"), 10);
-        if (!isNaN(idx)) {
-          store.update(char => {
-            if (char.shadowAmps?.[idx]) {
-              char.shadowAmps[idx].essenceCost = Math.max(0, parseFloat(target.value) || 0);
-            }
-          });
-        }
-        return;
-      }
+      handleDeckInput(target, false);
+      // Grava imediatamente no armazenamento local ao sair do campo
+      store.forceSaveNow();
 
       // Seleção de tipo da qualidade (positiva/negativa)
       if (target.classList.contains("quality-type-select")) {
@@ -5595,25 +5571,14 @@
         picker.selectedIndex = 0;
         return;
       }
+    });
 
-      // Seleção de perícia de pilotagem e tipo operacional de veículo
-      if (target.classList.contains("veh-skill-select")) {
-        const idx = parseInt(target.getAttribute("data-index"), 10);
-        store.update(char => {
-          if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
-        });
-        return;
-      }
-      if (target.classList.contains("veh-type-select")) {
-        const idx = parseInt(target.getAttribute("data-index"), 10);
-        store.update(char => {
-          if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
-        });
-        return;
-      }
-
-      const idx = parseInt(target.getAttribute("data-index"), 10);
-      if (isNaN(idx)) return;
+    // Salva imediatamente alterações pendentes caso a página seja recarregada (F5) ou fechada
+    window.addEventListener("beforeunload", () => {
+      store.forceSaveNow();
+    });
+    window.addEventListener("pagehide", () => {
+      store.forceSaveNow();
     });
   }
 

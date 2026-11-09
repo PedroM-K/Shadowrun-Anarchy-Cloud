@@ -1157,7 +1157,7 @@ function setupDelegatedEvents() {
       e.preventDefault();
       const newVeh = {
         id: `veh_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-        name: "Novo Veículo",
+        name: "",
         type: "vehicle",
         category: "Terrestre / Utilitário",
         handlingSkill: "pilot_ground",
@@ -1327,7 +1327,7 @@ function setupDelegatedEvents() {
           if (char.vehicles?.[vehIdx]) {
             if (!Array.isArray(char.vehicles[vehIdx].weapons)) char.vehicles[vehIdx].weapons = [];
             char.vehicles[vehIdx].weapons.push({
-              name: "Nova Arma Montada",
+              name: "",
               damage: "8F",
               range: "Perto OK, Afastado OK, Distante -2",
               notes: ""
@@ -1477,29 +1477,89 @@ function setupDelegatedEvents() {
 
   });
 
-  // Edição de campos de texto e seleções
-  mainDeck.addEventListener("input", (e) => {
-    const target = e.target;
-    // Seleção de perícia de pilotagem e tipo operacional de veículo
+  // Função unificada para sincronizar edição de campos de texto e listas
+  const handleDeckInput = (target, isTyping) => {
+    if (!target) return;
+    const typingMeta = { isTyping, sourceTarget: target };
+
+    // 1. Armamentos embarcados em veículos/drones (usam data-veh-index e data-wep-index)
+    if (target.classList.contains("veh-wep-name")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+      if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+            char.vehicles[vehIdx].weapons[wepIdx].name = target.value;
+          }
+        }, true, typingMeta);
+      }
+      return;
+    }
+    if (target.classList.contains("veh-wep-dmg")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+      if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+            char.vehicles[vehIdx].weapons[wepIdx].damage = target.value;
+          }
+        }, true, typingMeta);
+      }
+      return;
+    }
+    if (target.classList.contains("veh-wep-range")) {
+      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
+      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
+      if (!isNaN(vehIdx) && !isNaN(wepIdx)) {
+        store.update(char => {
+          if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
+            char.vehicles[vehIdx].weapons[wepIdx].range = target.value;
+          }
+        }, true, typingMeta);
+      }
+      return;
+    }
+
+    // 2. Campo de armadura máxima
+    if (target.id === "armor-rating-input" || target.classList.contains("armor-max-input")) {
+      const rawVal = parseInt(target.value, 10);
+      const val = isNaN(rawVal) ? 0 : Math.max(0, Math.min(30, rawVal));
+      store.update(char => {
+        if (!char.condition) char.condition = {};
+        char.condition.armorRating = val;
+        if (val === 0) {
+          char.condition.armorDamage = 0;
+          char.condition.armorName = "Sem Armadura";
+        } else {
+          char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
+        }
+      }, true, typingMeta);
+      return;
+    }
+
+    // 3. Seleção de perícia de pilotagem e tipo operacional de veículo
     if (target.classList.contains("veh-skill-select")) {
       const idx = parseInt(target.getAttribute("data-index"), 10);
-      store.update(char => {
-        if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
-      });
+      if (!isNaN(idx)) {
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
+        });
+      }
       return;
     }
     if (target.classList.contains("veh-type-select")) {
       const idx = parseInt(target.getAttribute("data-index"), 10);
-      store.update(char => {
-        if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
-      });
+      if (!isNaN(idx)) {
+        store.update(char => {
+          if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
+        });
+      }
       return;
     }
 
+    // 4. Campos com data-index
     const idx = parseInt(target.getAttribute("data-index"), 10);
     if (isNaN(idx)) return;
-
-    const typingMeta = { isTyping: true, sourceTarget: target };
 
     if (target.classList.contains("skill-spec-input")) {
       store.update(char => { if (char.skills?.[idx]) char.skills[idx].spec = target.value; }, true, typingMeta);
@@ -1526,7 +1586,7 @@ function setupDelegatedEvents() {
       return;
     }
     if (target.classList.contains("amp-ess-input")) {
-      store.update(char => { if (char.shadowAmps?.[idx]) char.shadowAmps[idx].essenceCost = parseFloat(target.value) || 0; }, true, typingMeta);
+      store.update(char => { if (char.shadowAmps?.[idx]) char.shadowAmps[idx].essenceCost = Math.max(0, parseFloat(target.value) || 0); }, true, typingMeta);
       return;
     }
     if (target.classList.contains("amp-effect-input")) {
@@ -1585,18 +1645,14 @@ function setupDelegatedEvents() {
       store.update(char => { if (char.contacts?.[idx]) char.contacts[idx].notes = target.value; }, true, typingMeta);
       return;
     }
-
-    // Campos de qualidades
     if (target.classList.contains("quality-name-input")) {
       store.update(char => {
         if (char.qualities?.[idx]) {
           char.qualities[idx].name = target.value;
-
         }
       }, true, typingMeta);
       return;
     }
-
     if (target.classList.contains("quality-effect-input")) {
       store.update(char => {
         if (char.qualities?.[idx]) {
@@ -1605,48 +1661,25 @@ function setupDelegatedEvents() {
       }, true, typingMeta);
       return;
     }
-
-    // Campo de armadura máxima
-    if (target.id === "armor-rating-input" || target.classList.contains("armor-max-input")) {
-      const rawVal = parseInt(target.value, 10);
-      const val = isNaN(rawVal) ? 0 : Math.max(0, Math.min(30, rawVal));
-      store.update(char => {
-        if (!char.condition) char.condition = {};
-        char.condition.armorRating = val;
-        if (val === 0) {
-          char.condition.armorDamage = 0;
-          char.condition.armorName = "Sem Armadura";
-        } else {
-          char.condition.armorDamage = Math.min(Math.max(0, Number(char.condition.armorDamage) || 0), val);
-        }
-      }, true, typingMeta);
-      return;
-    }
-
-    // Campos de texto e especificações de Veículos e Drones
     if (target.classList.contains("veh-name-input")) {
-      const idx = parseInt(target.getAttribute("data-index"), 10);
       store.update(char => {
         if (char.vehicles?.[idx]) char.vehicles[idx].name = target.value;
       }, true, typingMeta);
       return;
     }
     if (target.classList.contains("veh-cat-input")) {
-      const idx = parseInt(target.getAttribute("data-index"), 10);
       store.update(char => {
         if (char.vehicles?.[idx]) char.vehicles[idx].category = target.value;
       }, true, typingMeta);
       return;
     }
     if (target.classList.contains("veh-notes-input")) {
-      const idx = parseInt(target.getAttribute("data-index"), 10);
       store.update(char => {
         if (char.vehicles?.[idx]) char.vehicles[idx].notes = target.value;
       }, true, typingMeta);
       return;
     }
     if (target.classList.contains("veh-armor-max-input")) {
-      const idx = parseInt(target.getAttribute("data-index"), 10);
       const val = Math.max(1, Math.min(40, parseInt(target.value, 10) || 1));
       store.update(char => {
         if (char.vehicles?.[idx]) {
@@ -1656,53 +1689,18 @@ function setupDelegatedEvents() {
       }, true, typingMeta);
       return;
     }
-    if (target.classList.contains("veh-wep-name")) {
-      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
-      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
-      store.update(char => {
-        if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
-          char.vehicles[vehIdx].weapons[wepIdx].name = target.value;
-        }
-      }, true, typingMeta);
-      return;
-    }
-    if (target.classList.contains("veh-wep-dmg")) {
-      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
-      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
-      store.update(char => {
-        if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
-          char.vehicles[vehIdx].weapons[wepIdx].damage = target.value;
-        }
-      }, true, typingMeta);
-      return;
-    }
-    if (target.classList.contains("veh-wep-range")) {
-      const vehIdx = parseInt(target.getAttribute("data-veh-index"), 10);
-      const wepIdx = parseInt(target.getAttribute("data-wep-index"), 10);
-      store.update(char => {
-        if (char.vehicles?.[vehIdx]?.weapons?.[wepIdx]) {
-          char.vehicles[vehIdx].weapons[wepIdx].range = target.value;
-        }
-      }, true, typingMeta);
-      return;
-    }
+  };
 
+  // Edição de campos de texto e seleções em tempo real
+  mainDeck.addEventListener("input", (e) => {
+    handleDeckInput(e.target, true);
   });
 
   mainDeck.addEventListener("change", (e) => {
     const target = e.target;
-
-    if (target.classList.contains("amp-ess-input")) {
-      const idx = parseInt(target.getAttribute("data-index"), 10);
-      if (!isNaN(idx)) {
-        store.update(char => {
-          if (char.shadowAmps?.[idx]) {
-            char.shadowAmps[idx].essenceCost = Math.max(0, parseFloat(target.value) || 0);
-          }
-        });
-      }
-      return;
-    }
+    handleDeckInput(target, false);
+    // Grava imediatamente no armazenamento local ao sair do campo
+    store.forceSaveNow();
 
     // Seleção de tipo da qualidade (positiva/negativa)
     if (target.classList.contains("quality-type-select")) {
@@ -1764,25 +1762,14 @@ function setupDelegatedEvents() {
       picker.selectedIndex = 0;
       return;
     }
+  });
 
-    // Seleção de perícia de pilotagem e tipo operacional de veículo
-    if (target.classList.contains("veh-skill-select")) {
-      const idx = parseInt(target.getAttribute("data-index"), 10);
-      store.update(char => {
-        if (char.vehicles?.[idx]) char.vehicles[idx].handlingSkill = target.value;
-      });
-      return;
-    }
-    if (target.classList.contains("veh-type-select")) {
-      const idx = parseInt(target.getAttribute("data-index"), 10);
-      store.update(char => {
-        if (char.vehicles?.[idx]) char.vehicles[idx].type = target.value;
-      });
-      return;
-    }
-
-    const idx = parseInt(target.getAttribute("data-index"), 10);
-    if (isNaN(idx)) return;
+  // Salva imediatamente alterações pendentes caso a página seja recarregada (F5) ou fechada
+  window.addEventListener("beforeunload", () => {
+    store.forceSaveNow();
+  });
+  window.addEventListener("pagehide", () => {
+    store.forceSaveNow();
   });
 }
 

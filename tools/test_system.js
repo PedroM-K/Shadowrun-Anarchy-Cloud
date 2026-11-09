@@ -200,6 +200,7 @@ vm.runInNewContext(constsCleaned + "\n" + rulesCleaned + `
 ;this.calculateArmorTrackMax = calculateArmorTrackMax;
 this.calculateCreationPointsSpent = calculateCreationPointsSpent;
 this.createDefaultCharacter = createDefaultCharacter;
+this.normalizeCharacterSkills = normalizeCharacterSkills;
 `, rulesSandbox);
 
 // 4.0: Personagem padrão inicia sem armadura (armorRating: 0)
@@ -261,6 +262,72 @@ if (pts0.armorSkillMod !== 0) {
   process.exit(1);
 }
 console.log("  OK: Personagem sem armadura (0) possui modificador neutro (0) de perícia.");
+
+// 5. Teste de Persistência e Não-Regressão de Nomes Editados (F5 / Normalização)
+console.log("\n[TESTE 5] Teste de persistência de nomes editados (F5 / Normalização)...");
+const testPersistChar = {
+  id: "char_persist_test",
+  character: {
+    alias: "Ghost Runner",
+    name: "Zero"
+  },
+  vehicles: [
+    {
+      id: "veh_1",
+      name: "Drone de Vigilância Ares",
+      type: "drone",
+      category: "Aéreo / Reconhecimento",
+      armorRating: 8,
+      armorDamage: 2,
+      weapons: [
+        {
+          name: "Metralhadora Leve Ingram",
+          damage: "8F",
+          range: "Perto OK, Afastado OK, Distante -2"
+        }
+      ]
+    }
+  ],
+  weapons: [
+    {
+      name: "Ares Alpha Personalizada",
+      damage: "8F",
+      range: "Perto OK, Afastado OK, Distante -2"
+    }
+  ],
+  contacts: [
+    {
+      name: "Dr. Raven",
+      role: "Street Doc",
+      notes: "Clínica clandestina em Redmond"
+    }
+  ]
+};
+
+const normChar = rulesSandbox.normalizeCharacterSkills(testPersistChar);
+if (normChar.vehicles[0].name !== "Drone de Vigilância Ares") {
+  console.error(`ERRO: Nome do veículo foi apagado ou alterado na normalização: '${normChar.vehicles[0].name}'`);
+  process.exit(1);
+}
+console.log("  OK: Nome do veículo editado é preservado na normalização.");
+
+if (normChar.vehicles[0].weapons[0].name !== "Metralhadora Leve Ingram") {
+  console.error(`ERRO: Nome da arma montada no veículo foi apagado: '${normChar.vehicles[0].weapons[0].name}'`);
+  process.exit(1);
+}
+console.log("  OK: Nome da arma montada no veículo é preservado na normalização.");
+
+if (normChar.weapons[0].name !== "Ares Alpha Personalizada" || normChar.weapons[0].damage !== "8F") {
+  console.error(`ERRO: Arma personalizada foi corrompida na normalização:`, normChar.weapons[0]);
+  process.exit(1);
+}
+console.log("  OK: Arma e dano personalizados são preservados na normalização.");
+
+if (normChar.contacts[0].name !== "Dr. Raven" || normChar.contacts[0].role !== "Street Doc") {
+  console.error(`ERRO: Contato foi corrompido na normalização:`, normChar.contacts[0]);
+  process.exit(1);
+}
+console.log("  OK: Contato editado é preservado na normalização.");
 
 // Limpeza da pasta de testes
 try {

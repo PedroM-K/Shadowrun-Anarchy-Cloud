@@ -273,7 +273,7 @@ export function getSkillDescription(name, attr) {
 }
 
 
-// Normaliza as perícias e limpa dados legados ou vazios
+// Normaliza o personagem garantindo integridade das estruturas sem apagar dados do usuário
 export function normalizeCharacterSkills(rawChar) {
   if (!rawChar || typeof rawChar !== "object") return rawChar;
   let char = rawChar;
@@ -281,53 +281,36 @@ export function normalizeCharacterSkills(rawChar) {
     char = JSON.parse(JSON.stringify(rawChar));
   } catch {}
 
-  if (char.character) {
-    if (char.character.alias === "Kage" || char.character.alias === "Novo Runner") char.character.alias = "";
-    if (char.character.name === "Kage" || char.character.name === "Novo Runner") char.character.name = "";
+  if (!char.character || typeof char.character !== "object") {
+    char.character = {};
   }
+  // Limpa apenas o mock de template legado "Kage"
+  if (char.character.alias === "Kage") char.character.alias = "";
+  if (char.character.name === "Kage") char.character.name = "";
 
   if (!Array.isArray(char.skills)) {
     char.skills = [];
-  } else {
-    // Se todas as perícias estiverem zeradas, reseta a lista
-    if (char.skills.length >= 20 && char.skills.every(s => (s.rating || 0) === 0 && !s.spec)) {
-      char.skills = [];
-    } else {
-      char.skills.forEach(s => {
-        if (s.name === "Nova Perícia") s.name = "";
-        if (s.description === "Perícia personalizada") s.description = "";
-      });
-    }
+  } else if (char.skills.length >= 20 && char.skills.every(s => (s.rating || 0) === 0 && !s.spec)) {
+    // Se for o template legado pré-preenchido com todas perícias zeradas
+    char.skills = [];
   }
 
-  if (Array.isArray(char.weapons)) {
-    char.weapons.forEach(w => {
-      if (w.name === "Nova Arma Registrada") w.name = "";
-      if (w.damage === "8F" && (w.range === "Perto OK, Afastado -2, Distante —" || !w.range)) {
-        w.damage = "";
-        w.range = "";
-      }
-    });
+  if (!Array.isArray(char.weapons)) {
+    char.weapons = [];
   }
 
-  if (Array.isArray(char.shadowAmps)) {
-    char.shadowAmps.forEach(a => {
-      if (a.name === "Nova Amplificação") a.name = "";
-      if (a.effect === "Especificações do efeito..." || a.effect === "Especificações técnicas e efeitos nas regras...") a.effect = "";
-    });
+  if (!Array.isArray(char.shadowAmps)) {
+    char.shadowAmps = [];
   }
 
-  if (Array.isArray(char.gear)) {
-    char.gear.forEach(g => {
-      if (g.name === "Novo Item") g.name = "";
-    });
+  if (!Array.isArray(char.gear)) {
+    char.gear = [];
   }
 
   if (!Array.isArray(char.vehicles)) {
     char.vehicles = [];
   } else {
     char.vehicles.forEach(v => {
-      if (v.name === "Novo Veículo" || v.name === "Novo Drone") v.name = "";
       if (typeof v.armorRating !== "number") v.armorRating = Number(v.armorRating) || 8;
       if (typeof v.armorDamage !== "number") v.armorDamage = Number(v.armorDamage) || 0;
       if (!v.pilotMode) v.pilotMode = "ra";
@@ -335,25 +318,20 @@ export function normalizeCharacterSkills(rawChar) {
     });
   }
 
-  if (Array.isArray(char.contacts)) {
-    char.contacts.forEach(c => {
-      if (c.name === "Novo Contato") c.name = "";
-      if (c.role === "Fixer" && !c.notes) c.role = "";
-    });
+  if (!Array.isArray(char.contacts)) {
+    char.contacts = [];
   }
 
-  if (Array.isArray(char.knowledgeSkills)) {
-    char.knowledgeSkills.forEach(ks => {
-      if (ks.name === "Novo Conhecimento / Idioma") ks.name = "";
-    });
+  if (!Array.isArray(char.knowledgeSkills)) {
+    char.knowledgeSkills = [];
   }
 
-  if (Array.isArray(char.cues)) {
-    char.cues = char.cues.map(c => c === "Nova frase de efeito do runner..." ? "" : c);
+  if (!Array.isArray(char.cues)) {
+    char.cues = [];
   }
 
-  if (Array.isArray(char.dispositions)) {
-    char.dispositions = char.dispositions.map(d => d === "Novo traço de personalidade" ? "" : d);
+  if (!Array.isArray(char.dispositions)) {
+    char.dispositions = [];
   }
 
   return char;
