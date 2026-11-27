@@ -10,6 +10,76 @@ export const STORAGE_ROSTER_KEY = "sra_characters_roster_v2";
 export const STORAGE_ACTIVE_ID_KEY = "sra_active_character_id_v2";
 export const STORAGE_BACKUP_PREFIX = "sra_sheet_backup_";
 export const STORAGE_THEME_KEY = "sra_terminal_theme_v1";
+export const STORAGE_CONSENT_KEY = "sra_storage_consent_v1";
+
+export function isDesktopEnvironment() {
+  return Boolean(typeof window !== "undefined" && window.electronAPI && window.electronAPI.isDesktop);
+}
+
+export function getLocalStorageConsent() {
+  if (isDesktopEnvironment()) return "accepted";
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(STORAGE_CONSENT_KEY) === "accepted") {
+      return "accepted";
+    }
+  } catch {}
+  try {
+    if (typeof sessionStorage !== "undefined" && sessionStorage.getItem(STORAGE_CONSENT_KEY) === "essential") {
+      return "essential";
+    }
+  } catch {}
+  return "unset";
+}
+
+export function hasLocalPersistenceConsent() {
+  return getLocalStorageConsent() === "accepted";
+}
+
+export function getPreferredWebStorage() {
+  if (hasLocalPersistenceConsent()) {
+    return typeof localStorage !== "undefined" ? localStorage : null;
+  }
+  if (typeof sessionStorage !== "undefined") return sessionStorage;
+  return typeof localStorage !== "undefined" ? localStorage : null;
+}
+
+export function setLocalStorageConsent(decision) {
+  const mode = decision === "accepted" ? "accepted" : "essential";
+  if (mode === "accepted") {
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        const tempToken = sessionStorage.getItem("sra_supabase_auth_v1");
+        if (tempToken && typeof localStorage !== "undefined") {
+          localStorage.setItem("sra_supabase_auth_v1", tempToken);
+        }
+        sessionStorage.removeItem(STORAGE_CONSENT_KEY);
+      }
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(STORAGE_CONSENT_KEY, "accepted");
+      }
+    } catch {}
+    return "accepted";
+  }
+
+  try {
+    if (typeof localStorage !== "undefined") {
+      const persistedToken = localStorage.getItem("sra_supabase_auth_v1");
+      if (persistedToken && typeof sessionStorage !== "undefined" && !sessionStorage.getItem("sra_supabase_auth_v1")) {
+        sessionStorage.setItem("sra_supabase_auth_v1", persistedToken);
+      }
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("sra_")) {
+          localStorage.removeItem(key);
+        }
+      }
+    }
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem(STORAGE_CONSENT_KEY, "essential");
+    }
+  } catch {}
+  return "essential";
+}
 
 export const DEFAULT_THEME_ID = "matrix";
 

@@ -6,8 +6,44 @@ import {
   SUPABASE_PUBLISHABLE_KEY,
   isValidUuid,
   generateCharacterUuid,
-  normalizeCharacterSkills
+  normalizeCharacterSkills,
+  hasLocalPersistenceConsent
 } from "./constants.js";
+
+const smartAuthStorage = {
+  getItem(key) {
+    try {
+      if (hasLocalPersistenceConsent() && typeof localStorage !== "undefined") {
+        const persisted = localStorage.getItem(key);
+        if (persisted !== null) return persisted;
+      }
+      if (typeof sessionStorage !== "undefined") {
+        return sessionStorage.getItem(key);
+      }
+    } catch {}
+    return null;
+  },
+  setItem(key, value) {
+    try {
+      if (hasLocalPersistenceConsent() && typeof localStorage !== "undefined") {
+        localStorage.setItem(key, value);
+        if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(key);
+        return;
+      }
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.setItem(key, value);
+      }
+    } catch {}
+  },
+  removeItem(key) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(key);
+    } catch {}
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(key);
+    } catch {}
+  }
+};
 
 let supabaseClient = null;
 let currentSession = null;
@@ -35,7 +71,8 @@ export function getSupabaseClient() {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      storageKey: "sra_supabase_auth_v1"
+      storageKey: "sra_supabase_auth_v1",
+      storage: smartAuthStorage
     },
     realtime: {
       params: {

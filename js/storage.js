@@ -9,11 +9,25 @@ import {
   DEFAULT_THEME_ID,
   generateCharacterUuid,
   createDefaultCharacter,
-  normalizeCharacterSkills
+  normalizeCharacterSkills,
+  hasLocalPersistenceConsent,
+  getPreferredWebStorage
 } from "./constants.js";
 import {
   deleteCloudCharacter
 } from "./cloud.js";
+
+// Seleciona armazenamento seguro conforme consentimento do usuário (localStorage se aceito, sessionStorage caso contrário)
+function getWebStore() {
+  if (typeof getPreferredWebStorage === "function") {
+    return getPreferredWebStorage();
+  }
+  return typeof localStorage !== "undefined" ? localStorage : null;
+}
+
+function canUsePersistentLocalStore() {
+  return typeof hasLocalPersistenceConsent === "function" ? hasLocalPersistenceConsent() : true;
+}
 
 // Helper para detectar ambiente desktop seguro (Electron)
 function getElectronAPI() {
@@ -53,7 +67,8 @@ export function getCloudActiveIdKey(userId) {
 export function getCachedCloudRoster(userId) {
   if (!userId) return [];
   try {
-    const raw = localStorage.getItem(getCloudCacheKey(userId));
+    const store = getWebStore();
+    const raw = store?.getItem(getCloudCacheKey(userId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.map(c => normalizeCharacterSkills(c)) : [];
@@ -76,13 +91,18 @@ export function setCloudRosterSession(userId, roster) {
   cloudSessionRoster = normalized;
 
   try {
-    localStorage.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
-    const preferredActive = localStorage.getItem(getCloudActiveIdKey(cloudSessionUserId));
-    if (preferredActive && cloudSessionRoster.some(c => c.id === preferredActive)) {
-      currentActiveId = preferredActive;
+    const store = getWebStore();
+    if (store) {
+      store.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
+      const preferredActive = store.getItem(getCloudActiveIdKey(cloudSessionUserId));
+      if (preferredActive && cloudSessionRoster.some(c => c.id === preferredActive)) {
+        currentActiveId = preferredActive;
+      } else {
+        currentActiveId = cloudSessionRoster[0].id;
+        store.setItem(getCloudActiveIdKey(cloudSessionUserId), currentActiveId);
+      }
     } else {
-      currentActiveId = cloudSessionRoster[0].id;
-      localStorage.setItem(getCloudActiveIdKey(cloudSessionUserId), currentActiveId);
+      currentActiveId = cloudSessionRoster[0]?.id || null;
     }
   } catch {
     currentActiveId = cloudSessionRoster[0]?.id || null;
@@ -118,7 +138,8 @@ function characterHasMeaningfulContent(charData) {
 export function getUnmigratedGuestCharacters(userId) {
   if (!userId) return [];
   try {
-    if (localStorage.getItem(`sra_guest_migrated_${userId}`) === "done") {
+    const store = getWebStore();
+    if (store?.getItem(`sra_guest_migrated_${userId}`) === "done") {
       return [];
     }
     let rawList = [];
@@ -126,7 +147,7 @@ export function getUnmigratedGuestCharacters(userId) {
     if (electron && Array.isArray(electron.initialState?.roster) && electron.initialState.roster.length > 0) {
       rawList = deepClone(electron.initialState.roster);
     } else {
-      const raw = localStorage.getItem(STORAGE_ROSTER_KEY);
+      const raw = store?.getItem(STORAGE_ROSTER_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) rawList = parsed;
@@ -141,7 +162,7 @@ export function getUnmigratedGuestCharacters(userId) {
 export function markGuestMigrationHandled(userId) {
   if (!userId) return;
   try {
-    localStorage.setItem(`sra_guest_migrated_${userId}`, "done");
+    getWebStore()?.setItem(`sra_guest_migrated_${userId}`, "done");
   } catch {}
 }
 
@@ -183,14 +204,14 @@ export function loadRoster() {
     if (electron.initialState && Array.isArray(electron.initialState.roster) && electron.initialState.roster.length > 0) {
       desktopRosterCache = deepClone(electron.initialState.roster).map(c => normalizeCharacterSkills(c));
       try {
-        localStorage.setItem(STORAGE_ROSTER_KEY, JSON.stringify(desktopRosterCache));
+        getWebStore()?.setItem(STORAGE_ROSTER_KEY, JSON.stringify(desktopRosterCache));
       } catch {}
       return deepClone(desktopRosterCache);
     }
 
     // Se o banco desktop estiver vazio pela primeira vez, migra do localStorage (se existir)
     try {
-      const localRoster = localStorage.getItem(STORAGE_ROSTER_KEY);
+      const localRoster = getWebStore()?.getItem(STORAGE_ROSTER_KEY);
       if (localRoster) {
         const parsed = JSON.parse(localRoster);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -210,9 +231,10 @@ export function loadRoster() {
     return deepClone(desktopRosterCache);
   }
 
-  // Ambiente Web padrão (localStorage)
+  // Ambiente Web padrão (respeita consentimento: localStorage se aceito, sessionStorage caso contrário)
   try {
-    const rawRoster = localStorage.getItem(STORAGE_ROSTER_KEY);
+    const store = getWebStore();
+    const rawRoster = store?.getItem(STORAGE_ROSTER_KEY);
     if (rawRoster) {
       const parsed = JSON.parse(rawRoster);
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -226,7 +248,7 @@ export function loadRoster() {
     }
 
     // Migração: busca ficha antiga salva individualmente
-    const rawSingle = localStorage.getItem(STORAGE_KEY);
+    const rawSingle = store?.getItem(STORAGE_KEY);
     if (rawSingle) {
       const singleChar = JSON.parse(rawSingle);
       if (typeof singleChar === "object" && singleChar !== null) {
@@ -248,13 +270,13 @@ export function loadRoster() {
     setActiveCharacterId(initialChar.id);
     return initialRoster;
   } catch (err) {
-    console.error("Failed to load character roster from localStorage:", err);
+    console.error("Failed to load character roster from web storage:", err);
     const fallback = [createDefaultCharacter("")];
     return fallback;
   }
 }
 
-// Salva a lista completa de personagens no armazenamento local ou cache de nuvem
+// Salva a lista completa de personagens no armazenamento autorizado ou cache de nuvem
 export function saveRoster(roster, options = {}) {
   const { skipElectron = false } = options;
   try {
@@ -265,14 +287,14 @@ export function saveRoster(roster, options = {}) {
     if (isCloudSessionActive()) {
       cloudSessionRoster = deepClone(roster);
       try {
-        localStorage.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
+        getWebStore()?.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
       } catch {}
       return true;
     }
 
     desktopRosterCache = roster;
     try {
-      localStorage.setItem(STORAGE_ROSTER_KEY, JSON.stringify(roster));
+      getWebStore()?.setItem(STORAGE_ROSTER_KEY, JSON.stringify(roster));
     } catch {}
 
     const electron = getElectronAPI();
@@ -284,7 +306,7 @@ export function saveRoster(roster, options = {}) {
 
     return true;
   } catch (err) {
-    console.error("Failed to save roster to localStorage:", err);
+    console.error("Failed to save roster to web storage:", err);
     return false;
   }
 }
@@ -296,7 +318,7 @@ export function getActiveCharacterId() {
   if (currentActiveId) return currentActiveId;
   if (isCloudSessionActive()) {
     try {
-      const storedCloudId = localStorage.getItem(getCloudActiveIdKey(cloudSessionUserId));
+      const storedCloudId = getWebStore()?.getItem(getCloudActiveIdKey(cloudSessionUserId));
       if (storedCloudId && cloudSessionRoster.some(c => c.id === storedCloudId)) {
         currentActiveId = storedCloudId;
         return storedCloudId;
@@ -312,14 +334,15 @@ export function getActiveCharacterId() {
   }
   try {
     const roster = loadRoster();
-    const storedId = localStorage.getItem(STORAGE_ACTIVE_ID_KEY);
+    const store = getWebStore();
+    const storedId = store?.getItem(STORAGE_ACTIVE_ID_KEY);
     if (storedId && roster.some(c => c.id === storedId)) {
       currentActiveId = storedId;
       return storedId;
     }
     if (roster.length > 0) {
       const defaultId = roster[0].id;
-      localStorage.setItem(STORAGE_ACTIVE_ID_KEY, defaultId);
+      store?.setItem(STORAGE_ACTIVE_ID_KEY, defaultId);
       currentActiveId = defaultId;
       return defaultId;
     }
@@ -334,11 +357,12 @@ export function setActiveCharacterId(id) {
   try {
     if (id) {
       currentActiveId = id;
+      const store = getWebStore();
       if (isCloudSessionActive()) {
-        localStorage.setItem(getCloudActiveIdKey(cloudSessionUserId), id);
+        store?.setItem(getCloudActiveIdKey(cloudSessionUserId), id);
         return;
       }
-      localStorage.setItem(STORAGE_ACTIVE_ID_KEY, id);
+      store?.setItem(STORAGE_ACTIVE_ID_KEY, id);
       const electron = getElectronAPI();
       if (electron) {
         electron.setActiveId(id).catch(console.error);
@@ -398,7 +422,7 @@ export function saveCharacter(charData, options = {}) {
 
     // Salva também na chave legada por compatibilidade
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(charData));
+      getWebStore()?.setItem(STORAGE_KEY, JSON.stringify(charData));
     } catch {}
 
     const electron = getElectronAPI();
@@ -417,7 +441,7 @@ export function saveCharacter(charData, options = {}) {
 
     return { success: true, timestamp: charData.updatedAt };
   } catch (err) {
-    console.error("Failed to save character to localStorage:", err);
+    console.error("Failed to save character to web storage:", err);
     return { success: false, error: err.message };
   }
 }
@@ -502,7 +526,7 @@ export function deleteCharacterFromRoster(charId) {
     setActiveCharacterId(newActiveId);
     if (!isCloudSessionActive()) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(roster[0]));
+        getWebStore()?.setItem(STORAGE_KEY, JSON.stringify(roster[0]));
       } catch {}
     }
   }
@@ -522,7 +546,7 @@ export function backupCharacter(charData) {
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, "_");
     const key = `${STORAGE_BACKUP_PREFIX}${name}_${Date.now()}`;
-    localStorage.setItem(key, JSON.stringify(charData));
+    getWebStore()?.setItem(key, JSON.stringify(charData));
     return key;
   } catch (err) {
     console.warn("Could not save backup snapshot:", err);
@@ -530,12 +554,16 @@ export function backupCharacter(charData) {
   }
 }
 
-// Limpa os dados de fichas do localStorage
+// Limpa os dados de fichas do navegador
 export function clearLocalData() {
   try {
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(STORAGE_ROSTER_KEY);
-    localStorage.removeItem(STORAGE_ACTIVE_ID_KEY);
+    [typeof localStorage !== "undefined" ? localStorage : null, typeof sessionStorage !== "undefined" ? sessionStorage : null]
+      .filter(Boolean)
+      .forEach((s) => {
+        s.removeItem(STORAGE_KEY);
+        s.removeItem(STORAGE_ROSTER_KEY);
+        s.removeItem(STORAGE_ACTIVE_ID_KEY);
+      });
     desktopRosterCache = null;
     currentActiveId = null;
     return true;
@@ -548,13 +576,14 @@ export function clearLocalData() {
 // Verifica se existem dados salvos no navegador
 export function hasSavedData() {
   try {
-    return !!(localStorage.getItem(STORAGE_ROSTER_KEY) || localStorage.getItem(STORAGE_KEY));
+    const store = getWebStore();
+    return !!(store?.getItem(STORAGE_ROSTER_KEY) || store?.getItem(STORAGE_KEY));
   } catch {
     return false;
   }
 }
 
-// Carrega o tema salvo do localStorage ou do Desktop
+// Carrega o tema salvo do armazenamento autorizado ou do Desktop
 export function loadSavedTheme() {
   const electron = getElectronAPI();
   if (electron && electron.initialState && electron.initialState.settings) {
@@ -568,7 +597,7 @@ export function loadSavedTheme() {
   }
 
   try {
-    const raw = localStorage.getItem(STORAGE_THEME_KEY);
+    const raw = getWebStore()?.getItem(STORAGE_THEME_KEY);
     if (raw) {
       const data = JSON.parse(raw);
       if (data && typeof data === "object") {
@@ -584,11 +613,11 @@ export function loadSavedTheme() {
   return { id: DEFAULT_THEME_ID, customHex: null };
 }
 
-// Salva o tema escolhido no localStorage e no Desktop
+// Salva o tema escolhido no armazenamento autorizado e no Desktop
 export function saveThemeSetting(themeId, customHex = null) {
   try {
     const data = { id: themeId, customHex };
-    localStorage.setItem(STORAGE_THEME_KEY, JSON.stringify(data));
+    getWebStore()?.setItem(STORAGE_THEME_KEY, JSON.stringify(data));
 
     const electron = getElectronAPI();
     if (electron) {

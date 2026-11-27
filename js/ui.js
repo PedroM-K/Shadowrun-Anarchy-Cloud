@@ -16,7 +16,11 @@ import {
   THEME_PRESETS,
   DEFAULT_THEME_ID,
   hexToRgb,
-  isValidUuid
+  isValidUuid,
+  isDesktopEnvironment,
+  getLocalStorageConsent,
+  hasLocalPersistenceConsent,
+  getPreferredWebStorage
 } from "./constants.js";
 import {
   calculateDerivedStats,
@@ -86,8 +90,8 @@ let audioCtx = null;
 let diceSoundEnabled = true;
 
 try {
-  const storedSound = localStorage.getItem("sra_dice_sound_enabled");
-  if (storedSound !== null) {
+  const storedSound = getPreferredWebStorage()?.getItem("sra_dice_sound_enabled");
+  if (storedSound !== null && storedSound !== undefined) {
     diceSoundEnabled = storedSound === "true";
   }
 } catch (e) { }
@@ -536,7 +540,7 @@ export function initDiceModalListeners() {
       diceSoundEnabled = !diceSoundEnabled;
       sndBtn.textContent = diceSoundEnabled ? "SND: ON" : "SND: OFF";
       try {
-        localStorage.setItem("sra_dice_sound_enabled", String(diceSoundEnabled));
+        getPreferredWebStorage()?.setItem("sra_dice_sound_enabled", String(diceSoundEnabled));
       } catch (e) { }
       if (diceSoundEnabled) playTacticalSound("lock");
     });
@@ -1167,13 +1171,6 @@ export function renderApp(char, derived, eventMeta = {}) {
   if (sidebarArch) sidebarArch.textContent = archetype;
   if (footerVersion) footerVersion.textContent = `v${APP_VERSION}`;
   if (aboutVersion) aboutVersion.textContent = `v${APP_VERSION}`;
-  if (footerStorage) {
-    if (store.isGmInspecting() || isCloudSessionActive()) {
-      footerStorage.textContent = "NUVEM";
-    } else {
-      footerStorage.textContent = (window.electronAPI && window.electronAPI.isDesktop) ? "%APPDATA%" : "NAVEGADOR";
-    }
-  }
 
   syncAccountAndInspectUi();
   syncSummaryReadouts(char, derived);
@@ -2660,12 +2657,56 @@ export function syncAccountAndInspectUi() {
 
   const footerStorage = document.getElementById("footer-storage-label");
   if (footerStorage) {
-    if (store.isGmInspecting() || isCloudSessionActive()) {
-      footerStorage.textContent = "NUVEM";
+    if (isDesktopEnvironment()) {
+      footerStorage.textContent = "%APPDATA%";
+    } else if (store.isGmInspecting() || isCloudSessionActive()) {
+      footerStorage.textContent = hasLocalPersistenceConsent() ? "NUVEM" : "NUVEM (SÓ ABA)";
     } else {
-      footerStorage.textContent = (window.electronAPI && window.electronAPI.isDesktop) ? "%APPDATA%" : "NAVEGADOR";
+      footerStorage.textContent = hasLocalPersistenceConsent() ? "NAVEGADOR" : "SÓ NESTA ABA";
     }
   }
+}
+
+export function syncPrivacyConsentUi(forceShow = false) {
+  const banner = document.getElementById("privacy-consent-banner");
+  if (!banner) return;
+
+  if (isDesktopEnvironment() && !forceShow) {
+    banner.classList.remove("active");
+    return;
+  }
+
+  const consent = getLocalStorageConsent();
+  const modeBadge = document.getElementById("privacy-current-mode-badge");
+  const closeBtn = document.getElementById("btn-close-privacy-banner");
+
+  if (modeBadge) {
+    if (consent === "accepted") {
+      modeBadge.textContent = "ARMAZENAMENTO LOCAL ATIVO";
+      modeBadge.style.color = "var(--term-green-bright)";
+    } else if (consent === "essential") {
+      modeBadge.textContent = "APENAS ESSENCIAL (ZERO RASTRO NO PC)";
+      modeBadge.style.color = "var(--term-cyan)";
+    } else {
+      modeBadge.textContent = "AGUARDANDO ESCOLHA";
+      modeBadge.style.color = "var(--term-amber)";
+    }
+  }
+
+  if (closeBtn) {
+    closeBtn.style.display = (forceShow || consent !== "unset") ? "inline-flex" : "none";
+  }
+
+  if (forceShow || consent === "unset") {
+    banner.classList.add("active");
+  } else {
+    banner.classList.remove("active");
+  }
+}
+
+export function hidePrivacyConsentBanner() {
+  const banner = document.getElementById("privacy-consent-banner");
+  if (banner) banner.classList.remove("active");
 }
 
 export function setAuthModalFeedback(message = "", type = "info") {

@@ -40,7 +40,9 @@ import {
   setAuthModalFeedback,
   renderCampaignsTab,
   openInviteModal,
-  closeInviteModal
+  closeInviteModal,
+  syncPrivacyConsentUi,
+  hidePrivacyConsentBanner
 } from "./ui.js";
 import { exportCharacterToFile, readJsonFile, validateCharacterData, migrateCharacterData } from "./importer-exporter.js";
 import {
@@ -66,7 +68,10 @@ import {
   LICENSE_TEXT,
   THIRD_PARTY_NOTICES_TEXT,
   isValidUuid,
-  generateCharacterUuid
+  generateCharacterUuid,
+  isDesktopEnvironment,
+  getLocalStorageConsent,
+  setLocalStorageConsent
 } from "./constants.js";
 import {
   initCloudAuth,
@@ -706,6 +711,43 @@ function setupCampaignsTabListeners() {
   });
 }
 
+function setupPrivacyConsentControls() {
+  const persistCurrentPreferencesToActiveStore = () => {
+    try {
+      saveThemeSetting(currentThemeConfig.id, currentThemeConfig.customHex);
+    } catch {}
+    if (!store.isGmInspecting()) {
+      store.forceSaveNow();
+    }
+  };
+
+  syncPrivacyConsentUi(false);
+
+  document.getElementById("btn-open-privacy-modal")?.addEventListener("click", () => {
+    syncPrivacyConsentUi(true);
+  });
+
+  document.getElementById("btn-close-privacy-banner")?.addEventListener("click", () => {
+    hidePrivacyConsentBanner();
+  });
+
+  document.getElementById("btn-privacy-accept")?.addEventListener("click", () => {
+    setLocalStorageConsent("accepted");
+    persistCurrentPreferencesToActiveStore();
+    hidePrivacyConsentBanner();
+    syncAccountAndInspectUi();
+    showToast("Armazenamento local autorizado neste navegador.", "success");
+  });
+
+  document.getElementById("btn-privacy-decline")?.addEventListener("click", () => {
+    setLocalStorageConsent("essential");
+    persistCurrentPreferencesToActiveStore();
+    hidePrivacyConsentBanner();
+    syncAccountAndInspectUi();
+    showToast("Modo apenas essencial ativo: nada fica gravado permanentemente no PC.", "info");
+  });
+}
+
 function bootTerminal() {
   try {
     // Define o título da aba no navegador dinamicamente para não gerar prévias indesejadas em links
@@ -734,6 +776,7 @@ function bootTerminal() {
     setupAuthModalListeners();
     setupInviteModalListeners();
     setupCampaignsTabListeners();
+    setupPrivacyConsentControls();
     setupDelegatedEvents();
     initCyberSelects();
     setupMatrixRain();
@@ -2565,7 +2608,7 @@ function registerServiceWorker() {
   }
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js?v=46", { updateViaCache: "none" })
+      navigator.serviceWorker.register("./sw.js?v=47", { updateViaCache: "none" })
         .then(reg => {
           console.log("[SRA] Service Worker linked:", reg.scope);
           if (typeof reg.update === "function") {

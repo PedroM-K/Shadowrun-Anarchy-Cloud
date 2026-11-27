@@ -216,6 +216,9 @@ this.calculateMentalDefensePool = calculateMentalDefensePool;
 this.calculateMatrixDefensePool = calculateMatrixDefensePool;
 this.isValidUuid = isValidUuid;
 this.generateCharacterUuid = generateCharacterUuid;
+this.getLocalStorageConsent = getLocalStorageConsent;
+this.hasLocalPersistenceConsent = hasLocalPersistenceConsent;
+this.setLocalStorageConsent = setLocalStorageConsent;
 this.LICENSE_TEXT = LICENSE_TEXT;
 this.THIRD_PARTY_NOTICES_TEXT = THIRD_PARTY_NOTICES_TEXT;
 `, rulesSandbox);
@@ -619,6 +622,54 @@ if (
   process.exit(1);
 }
 console.log("  OK: Extração e geração de links de convite de campanha funcionando.");
+
+// 8.4 Consentimento de privacidade e modo "zero rastro" no localStorage
+const localMock = new Map();
+const sessionMock = new Map();
+const makeWebMock = (map) => ({
+  get length() { return map.size; },
+  key: (i) => Array.from(map.keys())[i] ?? null,
+  getItem: (k) => (map.has(k) ? map.get(k) : null),
+  setItem: (k, v) => { map.set(k, String(v)); },
+  removeItem: (k) => { map.delete(k); }
+});
+const privacySandbox = {};
+vm.runInNewContext(
+  constsCleaned + ";this.getLocalStorageConsent=getLocalStorageConsent;this.hasLocalPersistenceConsent=hasLocalPersistenceConsent;this.setLocalStorageConsent=setLocalStorageConsent;",
+  Object.assign(privacySandbox, {
+    window: {},
+    localStorage: makeWebMock(localMock),
+    sessionStorage: makeWebMock(sessionMock)
+  })
+);
+if (privacySandbox.getLocalStorageConsent() !== "unset" || privacySandbox.hasLocalPersistenceConsent() !== false) {
+  console.error("ERRO: Consentimento inicial deveria ser 'unset' / false antes do aceite.");
+  process.exit(1);
+}
+localMock.set("sra_cloud_cache_test", "cached_sheet");
+localMock.set("sra_supabase_auth_v1", "jwt_token");
+privacySandbox.setLocalStorageConsent("essential");
+if (
+  localMock.size !== 0 ||
+  sessionMock.get("sra_supabase_auth_v1") !== "jwt_token" ||
+  privacySandbox.getLocalStorageConsent() !== "essential"
+) {
+  console.error("ERRO: Modo essencial deveria limpar sra_* de localStorage mantendo sessão na aba:", {
+    localKeys: Array.from(localMock.keys()),
+    sessionKeys: Array.from(sessionMock.keys())
+  });
+  process.exit(1);
+}
+privacySandbox.setLocalStorageConsent("accepted");
+if (
+  privacySandbox.getLocalStorageConsent() !== "accepted" ||
+  !privacySandbox.hasLocalPersistenceConsent() ||
+  localMock.get("sra_supabase_auth_v1") !== "jwt_token"
+) {
+  console.error("ERRO: Aceitar armazenamento deveria persistir token e consentimento em localStorage.");
+  process.exit(1);
+}
+console.log("  OK: Consentimento de privacidade (apenas essencial / aceitar local) e limpeza verificados.");
 
 // Limpeza da pasta de testes
 try {

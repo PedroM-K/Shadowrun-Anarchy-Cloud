@@ -14,10 +14,10 @@
 
 
   <!-- Folhas de estilo -->
-  <link rel="stylesheet" href="./css/theme.css?v=46">
-  <link rel="stylesheet" href="./css/animations.css?v=46">
-  <link rel="stylesheet" href="./css/layout.css?v=46">
-  <link rel="stylesheet" href="./css/components.css?v=46">
+  <link rel="stylesheet" href="./css/theme.css?v=47">
+  <link rel="stylesheet" href="./css/animations.css?v=47">
+  <link rel="stylesheet" href="./css/layout.css?v=47">
+  <link rel="stylesheet" href="./css/components.css?v=47">
 </head>
 
 <body>
@@ -799,6 +799,9 @@
         </div>
         <div class="foot-item author-foot-item">
           <span class="author-label">© 2026 Pedro Moreira de Souza</span>
+          <button type="button" id="btn-open-privacy-modal" class="btn-foot-link" title="Gerenciar preferências de privacidade e armazenamento local">
+            PRIVACIDADE
+          </button>
           <button type="button" id="btn-open-about-modal" class="btn-foot-link" title="Sobre o Projeto, Autoria e Termos de Licença">
             SOBRE &amp; LICENÇA
           </button>
@@ -1325,12 +1328,36 @@
     </div>
   </div>
 
+  <!-- Banner / Controle de Privacidade e Armazenamento Local (LGPD) -->
+  <aside id="privacy-consent-banner" class="privacy-consent-banner" role="dialog" aria-labelledby="privacy-banner-title">
+    <div class="privacy-consent-head">
+      <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+        <span id="privacy-banner-title" class="privacy-consent-title">PRIVACIDADE &amp; ARMAZENAMENTO NO NAVEGADOR</span>
+        <span id="privacy-current-mode-badge" class="sys-tag" style="font-size: 0.6rem; color: var(--term-amber);">AGUARDANDO ESCOLHA</span>
+      </div>
+      <button type="button" id="btn-close-privacy-banner" class="btn-term btn-term-sm" style="display: none; border: none;" aria-label="Fechar aviso de privacidade">✕</button>
+    </div>
+    <p class="privacy-consent-text">
+      Este site <strong>não utiliza cookies de rastreamento nem anúncios</strong>. Suas fichas e campanhas são salvas na sua conta na nuvem.
+      Se escolher <strong>Apenas o essencial</strong>, nada será gravado no disco do PC (tudo fica só na nuvem + memória desta aba e é apagado ao fechá-la).
+      Se aceitar o <strong>armazenamento local</strong>, o navegador lembrará seu login, tema, som e cache offline entre sessões.
+    </p>
+    <div class="privacy-consent-actions">
+      <button type="button" id="btn-privacy-decline" class="btn-term btn-term-sm">
+        APENAS O ESSENCIAL (NÃO SALVAR NO PC)
+      </button>
+      <button type="button" id="btn-privacy-accept" class="btn-term btn-term-sm btn-term-primary">
+        ACEITAR ARMAZENAMENTO LOCAL
+      </button>
+    </div>
+  </aside>
+
   <!-- Container de notificações toast -->
   <div id="toast-container"></div>
 
   <!-- Script principal -->
-  <script src="./js/vendor/supabase.js?v=46"></script>
-  <script src="./js/bundle.js?v=46"></script>
+  <script src="./js/vendor/supabase.js?v=47"></script>
+  <script src="./js/bundle.js?v=47"></script>
 </body>
 
 </html>
