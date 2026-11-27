@@ -2781,7 +2781,7 @@ function formatMiniDiceRow(roll) {
       ${dice.map((d) => {
         const val = Number(d?.val ?? d?.value ?? 0);
         const isHit = Boolean(d?.isHit) || val >= 5;
-        const isAnarchy = Boolean(d?.isAnarchy);
+        const isAnarchy = Boolean(d?.isAnarchyDie || d?.isAnarchy);
         const isOne = val === 1;
         const classes = [
           "roll-mini-die",

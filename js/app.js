@@ -2565,7 +2565,7 @@ function registerServiceWorker() {
   }
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js?v=45", { updateViaCache: "none" })
+      navigator.serviceWorker.register("./sw.js?v=46", { updateViaCache: "none" })
         .then(reg => {
           console.log("[SRA] Service Worker linked:", reg.scope);
           if (typeof reg.update === "function") {

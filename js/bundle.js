@@ -5994,7 +5994,7 @@
         ${dice.map((d) => {
           const val = Number(d?.val ?? d?.value ?? 0);
           const isHit = Boolean(d?.isHit) || val >= 5;
-          const isAnarchy = Boolean(d?.isAnarchy);
+          const isAnarchy = Boolean(d?.isAnarchyDie || d?.isAnarchy);
           const isOne = val === 1;
           const classes = [
             "roll-mini-die",
@@ -8789,7 +8789,7 @@
     }
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=45", { updateViaCache: "none" })
+        navigator.serviceWorker.register("./sw.js?v=46", { updateViaCache: "none" })
           .then(reg => {
             console.log("[SRA] Service Worker linked:", reg.scope);
             if (typeof reg.update === "function") {
