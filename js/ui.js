@@ -16,6 +16,8 @@ import {
   hexToRgb
 } from "./constants.js";
 import {
+  hasSkillSpecialization,
+  isSkillSpecActive,
   calculateSkillDicePool,
   calculateVehiclePilotingPool,
   calculateVehicleDefensePool,
@@ -154,6 +156,15 @@ export function playTacticalSound(type) {
 let currentActiveRoll = null;
 let isDiceRolling = false;
 let diceListenersInitialized = false;
+let modalRawPool = 6;
+let modalSpecContext = { hasSpec: false, specName: "", baseSubtext: "" };
+
+function formatDiceModalSubtext(baseSubtext, hasSpec, specName, useSpec) {
+  if (!hasSpec) return baseSubtext;
+  const specLabel = specName || "Especialização";
+  const specStatus = useSpec ? `ESP: ${specLabel} (+2D)` : `ESP: ${specLabel} (DESATIVADA)`;
+  return baseSubtext ? `${baseSubtext} // ${specStatus}` : `// ${specStatus}`;
+}
 
 function buildDieCardHtml(die, index, isRolling = false) {
   let classes = ["die-tactical-card"];
@@ -283,6 +294,7 @@ export function initDiceModalListeners() {
     if (!poolInput) return;
     let val = (parseInt(poolInput.value, 10) || 6) + delta;
     val = Math.max(1, Math.min(50, val));
+    modalRawPool = val;
     poolInput.value = val;
     playTacticalSound("tick");
   };
@@ -297,10 +309,38 @@ export function initDiceModalListeners() {
     btn.addEventListener("click", () => {
       const p = parseInt(btn.getAttribute("data-pool"), 10);
       if (p && poolInput) {
+        modalRawPool = p;
         poolInput.value = p;
         playTacticalSound("tick");
       }
     });
+  });
+
+  poolInput?.addEventListener("input", () => {
+    const parsed = parseInt(poolInput.value, 10);
+    if (!isNaN(parsed)) {
+      modalRawPool = Math.max(1, Math.min(50, parsed));
+    }
+  });
+
+  // Alternar especialização (+2d6) diretamente no modal de rolagem
+  const skillSpecCb = document.getElementById("cb-skill-spec");
+  skillSpecCb?.addEventListener("change", () => {
+    if (!modalSpecContext.hasSpec) return;
+    modalRawPool += skillSpecCb.checked ? 2 : -2;
+    if (poolInput) {
+      poolInput.value = Math.max(1, Math.min(50, modalRawPool));
+    }
+    const subtextEl = document.getElementById("dice-modal-subtext");
+    if (subtextEl) {
+      subtextEl.textContent = formatDiceModalSubtext(
+        modalSpecContext.baseSubtext,
+        modalSpecContext.hasSpec,
+        modalSpecContext.specName,
+        skillSpecCb.checked
+      );
+    }
+    playTacticalSound("tick");
   });
 
   // Alternar som
@@ -366,7 +406,16 @@ export function initDiceModalListeners() {
 
 // Abre o modal de rolagem de dados
 export function openDiceModal(options = {}) {
-  const { title = "MATRIX D6 ROLLER", pool = 6, attributeName = "", skillName = "" } = options;
+  const {
+    title = "MATRIX D6 ROLLER",
+    pool = 6,
+    rawPool = pool,
+    attributeName = "",
+    skillName = "",
+    hasSpec = false,
+    specName = "",
+    useSpec = false
+  } = options;
   const modal = document.getElementById("modal-dice-roller");
   if (!modal) return;
 
@@ -376,13 +425,44 @@ export function openDiceModal(options = {}) {
   const poolInput = document.getElementById("dice-pool-input");
   const subtext = document.getElementById("dice-modal-subtext");
   const resultsContainer = document.getElementById("dice-modal-results");
+  const specLabelEl = document.getElementById("label-skill-spec");
+  const specCbEl = document.getElementById("cb-skill-spec");
+  const specTextEl = document.getElementById("text-skill-spec");
+
+  modalRawPool = Number.isFinite(rawPool) ? rawPool : pool;
+  const baseSubtext = (attributeName || skillName)
+    ? `// ORIGEM: ${skillName || ""} ${attributeName ? `[${attributeName}]` : ""}`.trim()
+    : "";
+  modalSpecContext = {
+    hasSpec: Boolean(hasSpec),
+    specName: specName || "",
+    baseSubtext
+  };
 
   if (modalTitle) modalTitle.textContent = title;
   if (poolInput) poolInput.value = Math.max(1, Math.min(50, pool));
   if (subtext) {
-    subtext.textContent = (attributeName || skillName)
-      ? `// ORIGEM: ${skillName || ""} ${attributeName ? `[${attributeName}]` : ""}`
-      : "";
+    subtext.textContent = formatDiceModalSubtext(
+      baseSubtext,
+      modalSpecContext.hasSpec,
+      modalSpecContext.specName,
+      useSpec
+    );
+  }
+
+  if (specLabelEl && specCbEl) {
+    if (hasSpec) {
+      specLabelEl.style.display = "inline-flex";
+      specCbEl.checked = Boolean(useSpec);
+      if (specTextEl) {
+        const shortSpec = specName.length > 16 ? `${specName.slice(0, 15)}…` : specName;
+        specTextEl.textContent = shortSpec ? `ESP: ${shortSpec.toUpperCase()} (+2D)` : "ESPECIALIZAÇÃO (+2D)";
+      }
+      specLabelEl.title = `Ativar ou desativar o bônus de +2d6 da especialização "${specName}" nesta rolagem`;
+    } else {
+      specLabelEl.style.display = "none";
+      specCbEl.checked = false;
+    }
   }
 
   currentActiveRoll = null;
@@ -707,6 +787,40 @@ function updateCreationPointsAudit(char, derived) {
   }
 }
 
+function syncSkillRowDisplay(row, char, skill) {
+  if (!row || !skill) return;
+  const hasSpec = hasSkillSpecialization(skill);
+  const specActive = isSkillSpecActive(skill);
+  const pool = calculateSkillDicePool(char, skill);
+  const ratingVal = row.querySelector(".stepper-tactical .val");
+  const poolBox = row.querySelector(".pool-box");
+  const rollBtn = row.querySelector(".btn-roll-skill");
+  const specToggleBtn = row.querySelector(".btn-spec-toggle");
+
+  row.classList.toggle("is-spec-disabled", hasSpec && !specActive);
+  if (ratingVal) ratingVal.textContent = skill.rating;
+  if (poolBox) {
+    poolBox.textContent = `${pool}d6`;
+    poolBox.title = hasSpec
+      ? (specActive ? "Reserva Final de D6 (inclui +2d6 da especialização)" : "Reserva Final de D6 (especialização desativada)")
+      : "Reserva Final de D6";
+  }
+  if (rollBtn) {
+    rollBtn.setAttribute("data-pool", pool);
+    rollBtn.setAttribute("data-skill-name", skill.name || "");
+  }
+  if (specToggleBtn) {
+    specToggleBtn.disabled = !hasSpec;
+    specToggleBtn.classList.toggle("is-active", hasSpec && specActive);
+    specToggleBtn.classList.toggle("is-inactive", hasSpec && !specActive);
+    specToggleBtn.classList.toggle("is-empty", !hasSpec);
+    specToggleBtn.setAttribute("aria-pressed", String(hasSpec && specActive));
+    specToggleBtn.title = hasSpec
+      ? (specActive ? "Especialização ativa (+2d6) — clique para desativar" : "Especialização desativada (0d6) — clique para ativar")
+      : "Preencha uma especialização ao lado para ativar (+2d6)";
+  }
+}
+
 // Atualiza os elementos da tela quando os dados mudam
 export function renderApp(char, derived, eventMeta = {}) {
   if (!char) return;
@@ -735,16 +849,12 @@ export function renderApp(char, derived, eventMeta = {}) {
   // Se estiver digitando, não recria o DOM para não perder o foco
   if (eventMeta?.isTyping) {
     const target = eventMeta.sourceTarget;
-    // Atualiza a reserva da linha se a especialização mudou
-    if (target && target.classList.contains("skill-spec-input")) {
+    // Atualiza a reserva da linha se a especialização ou nome mudou
+    if (target && (target.classList.contains("skill-spec-input") || target.classList.contains("skill-custom-name-input"))) {
       const row = target.closest(".skill-tactical-item");
       const idx = parseInt(target.getAttribute("data-index"), 10);
       if (row && !isNaN(idx) && char.skills?.[idx]) {
-        const pool = calculateSkillDicePool(char, char.skills[idx], true);
-        const poolBox = row.querySelector(".pool-box");
-        const rollBtn = row.querySelector(".btn-roll-skill");
-        if (poolBox) poolBox.textContent = `${pool}d6`;
-        if (rollBtn) rollBtn.setAttribute("data-pool", pool);
+        syncSkillRowDisplay(row, char, char.skills[idx]);
       }
       updateCreationPointsAudit(char, derived);
     }
@@ -1132,7 +1242,13 @@ function renderSkillsTab(char, derived) {
     const activeEl = document.activeElement;
     const isEditingText = container.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
     if (isEditingText && container.querySelectorAll(".skill-tactical-item").length === skills.length) {
-      // Mantém o foco se estiver digitando em perícias
+      // Mantém o foco se estiver digitando em perícias, sincronizando estados e reservas
+      container.querySelectorAll(".skill-tactical-item").forEach(row => {
+        const idx = parseInt(row.getAttribute("data-index"), 10);
+        if (!isNaN(idx) && skills[idx]) {
+          syncSkillRowDisplay(row, char, skills[idx]);
+        }
+      });
     } else {
       let htmlOutput = "";
 
@@ -1216,13 +1332,21 @@ function renderSkillsTab(char, derived) {
           `;
         } else {
           attrSkills.forEach(({ skill, originalIndex }) => {
-            const pool = calculateSkillDicePool(char, skill, true);
+            const hasSpec = hasSkillSpecialization(skill);
+            const specActive = isSkillSpecActive(skill);
+            const pool = calculateSkillDicePool(char, skill);
             const isKnownPreset = presets.some(p => p.name === skill.name);
             const isCustom = skill.isCustom || !isKnownPreset;
             const desc = skill.description || getSkillDescription(skill.name, attrKey);
+            const specToggleTitle = hasSpec
+              ? (specActive ? "Especialização ativa (+2d6) — clique para desativar" : "Especialização desativada (0d6) — clique para ativar")
+              : "Preencha uma especialização ao lado para ativar (+2d6)";
+            const poolTitle = hasSpec
+              ? (specActive ? "Reserva Final de D6 (inclui +2d6 da especialização)" : "Reserva Final de D6 (especialização desativada)")
+              : "Reserva Final de D6";
 
             htmlOutput += `
-              <div class="skill-tactical-item" data-index="${originalIndex}">
+              <div class="skill-tactical-item${hasSpec && !specActive ? " is-spec-disabled" : ""}" data-index="${originalIndex}">
                 <div class="skill-name-col">
                   ${isCustom ? `
                     <input 
@@ -1239,26 +1363,38 @@ function renderSkillsTab(char, derived) {
                   ${desc ? `<div class="skill-desc">${escapeHtml(desc)}</div>` : ""}
                 </div>
                 <div class="attr-tag attr-tag-${escapeHtml(skill.attr)}">[${escapeHtml(attrDef.short)}]</div>
-                <div>
+                <div class="skill-spec-control">
                   <input 
                     type="text" 
                     class="field-input field-input-mono skill-spec-input" 
                     data-index="${originalIndex}" 
                     value="${escapeHtml(skill.spec || "")}" 
                     placeholder="Especialização..." 
-                    style="padding: 0.25rem 0.5rem; font-size: 0.8rem;"
+                    title="Especialização da perícia (+2d6 quando ativa)"
                   />
+                  <button
+                    type="button"
+                    class="btn-spec-toggle ${hasSpec ? (specActive ? "is-active" : "is-inactive") : "is-empty"}"
+                    data-index="${originalIndex}"
+                    aria-pressed="${hasSpec && specActive ? "true" : "false"}"
+                    ${hasSpec ? "" : "disabled"}
+                    title="${specToggleTitle}"
+                  >
+                    <span class="spec-toggle-dot" aria-hidden="true"></span>
+                    <span class="spec-toggle-text">+2D</span>
+                  </button>
                 </div>
                 <div class="stepper-tactical">
                   <button type="button" class="btn-skill-dec" data-index="${originalIndex}">-</button>
                   <span class="val">${skill.rating}</span>
                   <button type="button" class="btn-skill-inc" data-index="${originalIndex}">+</button>
                 </div>
-                <div class="pool-box" title="Reserva Final de D6">${pool}d6</div>
+                <div class="pool-box" title="${poolTitle}">${pool}d6</div>
                 <div>
                   <button 
                     type="button"
                     class="btn-term btn-term-primary btn-term-sm btn-roll-skill" 
+                    data-index="${originalIndex}"
                     data-skill-name="${escapeHtml(skill.name)}" 
                     data-pool="${pool}" 
                     data-attr="${escapeHtml(attrDef.name)}"
@@ -1283,12 +1419,16 @@ function renderSkillsTab(char, derived) {
 
       container.innerHTML = htmlOutput;
 
+      const focusedSpecToggle = activeEl?.closest?.(".btn-spec-toggle");
       if (activeEl?.classList?.contains("btn-skill-inc")) {
         const idx = activeEl.getAttribute("data-index");
         container.querySelector(`.btn-skill-inc[data-index="${idx}"]`)?.focus();
       } else if (activeEl?.classList?.contains("btn-skill-dec")) {
         const idx = activeEl.getAttribute("data-index");
         container.querySelector(`.btn-skill-dec[data-index="${idx}"]`)?.focus();
+      } else if (focusedSpecToggle) {
+        const idx = focusedSpecToggle.getAttribute("data-index");
+        container.querySelector(`.btn-spec-toggle[data-index="${idx}"]`)?.focus();
       }
     }
   }

@@ -165,12 +165,24 @@ export function calculateMatrixDefensePool(charData) {
   };
 }
 
+// Verifica se a perícia possui uma especialização preenchida
+export function hasSkillSpecialization(skill) {
+  return Boolean(skill && typeof skill.spec === "string" && skill.spec.trim().length > 0);
+}
+
+// Verifica se a especialização da perícia está ativa no momento
+export function isSkillSpecActive(skill) {
+  return hasSkillSpecialization(skill) && skill?.specActive !== false;
+}
+
 // Reserva de perícia: Atributo + Nível (+2 se especialização ativa) - dano
-export function calculateSkillDicePool(charData, skill, useSpecialization = false) {
+export function calculateSkillDicePool(charData, skill, useSpecialization) {
   if (!skill) return 0;
   const rating = Number(skill.rating) || 0;
   const attrVal = getAttributeTotal(charData, skill.attr);
-  const specBonus = (useSpecialization && skill.spec) ? 2 : 0;
+  const hasSpec = hasSkillSpecialization(skill);
+  const shouldUseSpec = useSpecialization !== undefined ? Boolean(useSpecialization) : (skill.specActive !== false);
+  const specBonus = (shouldUseSpec && hasSpec) ? 2 : 0;
   const wounds = calculateWoundPenalty(charData);
 
   return Math.max(0, rating + attrVal + specBonus + wounds);
@@ -280,7 +292,21 @@ export function calculateDerivedStats(charData) {
 
 // Reserva de dados para Pilotagem de Veículo ou Drone (Agilidade + Pilotar + RV - ferimentos)
 export function calculateVehiclePilotingPool(charData, vehicle) {
-  if (!vehicle) return { total: 0, skillName: "Pilotar", skillRating: 0, agi: 0, rvBonus: 0, wounds: 0 };
+  if (!vehicle) {
+    return {
+      total: 0,
+      rawTotal: 0,
+      skillName: "Pilotar",
+      skillRating: 0,
+      hasSpec: false,
+      specName: "",
+      specActive: false,
+      specBonus: 0,
+      agi: 0,
+      rvBonus: 0,
+      wounds: 0
+    };
+  }
 
   const agi = getAttributeTotal(charData, "agi");
   const wounds = calculateWoundPenalty(charData);
@@ -296,17 +322,24 @@ export function calculateVehiclePilotingPool(charData, vehicle) {
   const foundSkill = skills.find(s => s.name === targetSkillName || s.name.toLowerCase().includes(isOther ? "outros" : "terrestres"));
 
   const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
-  const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+  const hasSpec = hasSkillSpecialization(foundSkill);
+  const specActive = isSkillSpecActive(foundSkill);
+  const specBonus = specActive ? 2 : 0;
 
-  const total = Math.max(0, agi + skillRating + specBonus + rvBonus + wounds);
+  const rawTotal = agi + skillRating + specBonus + rvBonus + wounds;
+  const total = Math.max(0, rawTotal);
 
   return {
     skillName: targetSkillName,
     skillRating,
+    hasSpec,
+    specName: hasSpec ? foundSkill.spec.trim() : "",
+    specActive,
     specBonus,
     agi,
     rvBonus,
     wounds,
+    rawTotal,
     total
   };
 }
@@ -341,17 +374,24 @@ export function calculateVehicleWeaponPool(charData, vehicle) {
   const foundSkill = skills.find(s => s.name === "Armas de Veículo" || s.name.toLowerCase().includes("veículo"));
 
   const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
-  const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+  const hasSpec = hasSkillSpecialization(foundSkill);
+  const specActive = isSkillSpecActive(foundSkill);
+  const specBonus = specActive ? 2 : 0;
 
-  const total = Math.max(0, agi + skillRating + specBonus + rvBonus + wounds);
+  const rawTotal = agi + skillRating + specBonus + rvBonus + wounds;
+  const total = Math.max(0, rawTotal);
 
   return {
     skillName: "Armas de Veículo",
     skillRating,
+    hasSpec,
+    specName: hasSpec ? foundSkill.spec.trim() : "",
+    specActive,
     specBonus,
     agi,
     rvBonus,
     wounds,
+    rawTotal,
     total
   };
 }
@@ -365,16 +405,23 @@ export function calculateVehicleRepairPool(charData) {
   const foundSkill = skills.find(s => s.name === "Engenharia" || s.name.toLowerCase().includes("engenharia"));
 
   const skillRating = foundSkill ? (Number(foundSkill.rating) || 0) : 0;
-  const specBonus = (foundSkill && foundSkill.spec) ? 2 : 0;
+  const hasSpec = hasSkillSpecialization(foundSkill);
+  const specActive = isSkillSpecActive(foundSkill);
+  const specBonus = specActive ? 2 : 0;
 
-  const total = Math.max(0, log + skillRating + specBonus + wounds);
+  const rawTotal = log + skillRating + specBonus + wounds;
+  const total = Math.max(0, rawTotal);
 
   return {
     skillName: "Engenharia",
     skillRating,
+    hasSpec,
+    specName: hasSpec ? foundSkill.spec.trim() : "",
+    specActive,
     specBonus,
     log,
     wounds,
+    rawTotal,
     total
   };
 }

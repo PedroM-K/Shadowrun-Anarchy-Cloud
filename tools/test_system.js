@@ -201,6 +201,12 @@ vm.runInNewContext(constsCleaned + "\n" + rulesCleaned + `
 this.calculateCreationPointsSpent = calculateCreationPointsSpent;
 this.createDefaultCharacter = createDefaultCharacter;
 this.normalizeCharacterSkills = normalizeCharacterSkills;
+this.hasSkillSpecialization = hasSkillSpecialization;
+this.isSkillSpecActive = isSkillSpecActive;
+this.calculateSkillDicePool = calculateSkillDicePool;
+this.calculateVehiclePilotingPool = calculateVehiclePilotingPool;
+this.calculateVehicleWeaponPool = calculateVehicleWeaponPool;
+this.calculateVehicleRepairPool = calculateVehicleRepairPool;
 `, rulesSandbox);
 
 // 4.0: Personagem padrão inicia sem armadura (armorRating: 0)
@@ -328,6 +334,86 @@ if (normChar.contacts[0].name !== "Dr. Raven" || normChar.contacts[0].role !== "
   process.exit(1);
 }
 console.log("  OK: Contato editado é preservado na normalização.");
+
+// 6. Teste de Ativação/Desativação de Especialização em Perícias e Veículos
+console.log("\n[TESTE 6] Teste unitário de ativação/desativação de especialização (+2d6)...");
+const specChar = {
+  attributes: {
+    agi: { base: 4, mod: 0 },
+    log: { base: 3, mod: 0 }
+  },
+  condition: { physicalDamage: 0, stunDamage: 0 },
+  skills: [
+    { id: "sk_firearms", name: "Armas de Fogo", attr: "agi", rating: 3, spec: "Pistolas", specActive: true },
+    { id: "sk_pilot", name: "Pilotar (Terrestres)", attr: "agi", rating: 2, spec: "Motos", specActive: false },
+    { id: "sk_gunnery", name: "Armas de Veículo", attr: "agi", rating: 2, spec: "Torretas", specActive: false },
+    { id: "sk_eng", name: "Engenharia", attr: "log", rating: 2, spec: "   " }
+  ]
+};
+
+// 6.1 Especialização ativa (+2d6)
+const poolActive = rulesSandbox.calculateSkillDicePool(specChar, specChar.skills[0]);
+if (poolActive !== 9) {
+  console.error(`ERRO: Reserva com especialização ativa deveria ser 9, retornou: ${poolActive}`);
+  process.exit(1);
+}
+console.log("  OK: Perícia com especialização ativa soma +2d6 (4 + 3 + 2 = 9).");
+
+// 6.2 Desativando especialização via specActive: false
+specChar.skills[0].specActive = false;
+const poolDisabled = rulesSandbox.calculateSkillDicePool(specChar, specChar.skills[0]);
+if (poolDisabled !== 7) {
+  console.error(`ERRO: Reserva com especialização desativada deveria ser 7, retornou: ${poolDisabled}`);
+  process.exit(1);
+}
+console.log("  OK: Perícia com especialização desativada remove o bônus (4 + 3 = 7).");
+
+// 6.3 Override explícito no parâmetro useSpecialization
+const poolForcedOn = rulesSandbox.calculateSkillDicePool(specChar, specChar.skills[0], true);
+const poolForcedOff = rulesSandbox.calculateSkillDicePool(specChar, { ...specChar.skills[0], specActive: true }, false);
+if (poolForcedOn !== 9 || poolForcedOff !== 7) {
+  console.error(`ERRO: Override explícito falhou (forcedOn=${poolForcedOn}, forcedOff=${poolForcedOff})`);
+  process.exit(1);
+}
+console.log("  OK: Override explícito de especialização funciona nos dois sentidos.");
+
+// 6.4 Especialização só com espaços não concede bônus
+const poolBlankSpec = rulesSandbox.calculateSkillDicePool(specChar, specChar.skills[3], true);
+if (poolBlankSpec !== 5 || rulesSandbox.hasSkillSpecialization(specChar.skills[3])) {
+  console.error(`ERRO: Especialização vazia/espaços não deveria somar bônus, retornou: ${poolBlankSpec}`);
+  process.exit(1);
+}
+console.log("  OK: Especialização vazia/espaços não soma +2d6.");
+
+// 6.5 Cálculos de veículos respeitam specActive
+const testVehicle = { category: "Terrestre", handlingSkill: "pilot_ground", pilotMode: "ra" };
+const vehPilotOff = rulesSandbox.calculateVehiclePilotingPool(specChar, testVehicle);
+const vehWepOff = rulesSandbox.calculateVehicleWeaponPool(specChar, testVehicle);
+if (vehPilotOff.total !== 6 || vehPilotOff.specBonus !== 0 || vehWepOff.total !== 6 || vehWepOff.specBonus !== 0) {
+  console.error("ERRO: Veículo deveria respeitar specActive=false:", { vehPilotOff, vehWepOff });
+  process.exit(1);
+}
+specChar.skills[1].specActive = true;
+const vehPilotOn = rulesSandbox.calculateVehiclePilotingPool(specChar, testVehicle);
+if (vehPilotOn.total !== 8 || vehPilotOn.specBonus !== 2) {
+  console.error("ERRO: Veículo deveria aplicar +2d6 quando specActive=true:", vehPilotOn);
+  process.exit(1);
+}
+console.log("  OK: Reservas de veículos respeitam o estado ativo/inativo da especialização.");
+
+// 6.6 Normalização preserva specActive=false e inicializa undefined como true
+const normSpecChar = rulesSandbox.normalizeCharacterSkills({
+  character: {},
+  skills: [
+    { name: "Armas de Fogo", attr: "agi", rating: 3, spec: "Pistolas", specActive: false },
+    { name: "Furtividade", attr: "agi", rating: 2, spec: "Urbana" }
+  ]
+});
+if (normSpecChar.skills[0].specActive !== false || normSpecChar.skills[1].specActive !== true) {
+  console.error("ERRO: Normalização falhou ao preservar/inicializar specActive:", normSpecChar.skills);
+  process.exit(1);
+}
+console.log("  OK: Normalização preserva specActive=false e define padrão true em fichas legadas.");
 
 // Limpeza da pasta de testes
 try {

@@ -293,6 +293,12 @@ export function normalizeCharacterSkills(rawChar) {
   } else if (char.skills.length >= 20 && char.skills.every(s => (s.rating || 0) === 0 && !s.spec)) {
     // Se for o template legado pré-preenchido com todas perícias zeradas
     char.skills = [];
+  } else {
+    char.skills.forEach(s => {
+      if (s && typeof s === "object" && typeof s.specActive !== "boolean") {
+        s.specActive = true;
+      }
+    });
   }
 
   if (!Array.isArray(char.weapons)) {

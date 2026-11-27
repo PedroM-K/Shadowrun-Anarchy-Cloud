@@ -1240,7 +1240,7 @@ select.field-input option {
 
 .skill-tactical-item {
   display: grid;
-  grid-template-columns: 2.2fr 65px 1.4fr 95px 65px 80px 34px;
+  grid-template-columns: minmax(170px, 2fr) 60px minmax(165px, 1.6fr) 95px 65px 80px 34px;
   align-items: center;
   gap: 0.85rem;
   padding: 0.65rem 0.95rem;
@@ -1249,6 +1249,97 @@ select.field-input option {
   border-radius: var(--radius-xs);
   margin-bottom: 0.45rem;
   transition: all var(--duration-micro) var(--ease-micro);
+}
+
+.skill-spec-control {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.skill-spec-control .skill-spec-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  transition: opacity var(--duration-micro) ease, color var(--duration-micro) ease, border-color var(--duration-micro) ease;
+}
+
+.skill-tactical-item.is-spec-disabled .skill-spec-input {
+  opacity: 0.58;
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.22);
+}
+
+.btn-spec-toggle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.24rem 0.48rem;
+  min-height: 28px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-panel);
+  background: rgba(0, 0, 0, 0.45);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--duration-micro) ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.btn-spec-toggle .spec-toggle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  transition: all var(--duration-micro) ease;
+}
+
+.btn-spec-toggle.is-active {
+  border-color: var(--term-green-border-strong);
+  background: var(--term-green-dim);
+  color: var(--term-green-bright);
+  box-shadow: 0 0 8px rgba(var(--term-green-rgb), 0.25);
+}
+
+.btn-spec-toggle.is-active .spec-toggle-dot {
+  background: var(--term-green);
+  box-shadow: 0 0 6px var(--term-green);
+}
+
+.btn-spec-toggle.is-active:hover {
+  border-color: var(--term-green);
+  box-shadow: 0 0 12px rgba(var(--term-green-rgb), 0.4);
+}
+
+.btn-spec-toggle.is-inactive {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-dim);
+}
+
+.btn-spec-toggle.is-inactive .spec-toggle-text {
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+.btn-spec-toggle.is-inactive:hover {
+  color: var(--text-main);
+  border-color: var(--term-green-border);
+}
+
+.btn-spec-toggle.is-empty,
+.btn-spec-toggle:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+  border-style: dashed;
 }
 
 .skill-tactical-item:hover {
@@ -1343,7 +1434,13 @@ select.field-input option {
     width: 100%;
   }
   .skill-tactical-item > div:nth-child(3) input {
-    width: 100%;
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+  .skill-tactical-item .btn-spec-toggle {
+    min-height: 32px;
+    padding: 0.3rem 0.6rem;
   }
   .skill-tactical-item .stepper-tactical {
     grid-column: 1 / 2;
@@ -1665,6 +1762,18 @@ select.field-input option {
 .dice-toggle-label input:checked + .dice-toggle-edge .toggle-dot {
   background: var(--term-amber);
   box-shadow: 0 0 6px var(--term-amber);
+}
+
+.dice-toggle-label input:checked + .dice-toggle-spec {
+  border-color: var(--term-green);
+  color: var(--term-green-bright);
+  background: var(--term-green-dim);
+  box-shadow: 0 0 10px rgba(var(--term-green-rgb), 0.25);
+}
+
+.dice-toggle-label input:checked + .dice-toggle-spec .toggle-dot {
+  background: var(--term-green);
+  box-shadow: 0 0 6px var(--term-green);
 }
 
 /* Área de resultado dos dados */

@@ -21,6 +21,10 @@ import {
 } from "./ui.js";
 import { exportCharacterToFile, readJsonFile, validateCharacterData, migrateCharacterData } from "./importer-exporter.js";
 import {
+  getAttributeTotal,
+  calculateWoundPenalty,
+  hasSkillSpecialization,
+  isSkillSpecActive,
   calculateSkillDicePool,
   calculateVehiclePilotingPool,
   calculateVehicleDefensePool,
@@ -922,6 +926,7 @@ function setupDelegatedEvents() {
             category: attrNames[attrKey] || attrKey,
             rating: 1,
             spec: "",
+            specActive: true,
             description: "",
             isCustom: true
           });
@@ -933,6 +938,7 @@ function setupDelegatedEvents() {
             category: attrNames[attrKey] || attrKey,
             rating: 1,
             spec: "",
+            specActive: true,
             description: presetObj ? presetObj.desc : (getSkillDescription(selectedVal, attrKey) || ""),
             isCustom: false
           });
@@ -1096,6 +1102,21 @@ function setupDelegatedEvents() {
       return;
     }
 
+    // Ativar / desativar bônus de especialização (+2d6) da perícia
+    const specToggleBtn = target.closest(".btn-spec-toggle");
+    if (specToggleBtn) {
+      if (specToggleBtn.disabled) return;
+      const idx = parseInt(specToggleBtn.getAttribute("data-index"), 10);
+      store.update(char => {
+        const skill = char.skills?.[idx];
+        if (skill && hasSkillSpecialization(skill)) {
+          skill.specActive = skill.specActive === false;
+        }
+      });
+      playTacticalSound("tick");
+      return;
+    }
+
     // Remover perícia
     const removeSkillBtn = target.closest(".btn-remove-skill");
     if (removeSkillBtn) {
@@ -1111,15 +1132,38 @@ function setupDelegatedEvents() {
 
     const rollSkillBtn = target.closest(".btn-roll-skill");
     if (rollSkillBtn) {
-      const skillName = rollSkillBtn.getAttribute("data-skill-name");
-      const pool = parseInt(rollSkillBtn.getAttribute("data-pool"), 10) || 1;
-      const attr = rollSkillBtn.getAttribute("data-attr");
-      openDiceModal({
-        title: `PERÍCIA // ${skillName.toUpperCase()}`,
-        pool,
-        skillName,
-        attributeName: attr
-      });
+      const idx = parseInt(rollSkillBtn.getAttribute("data-index"), 10);
+      const char = store.get();
+      const skill = !isNaN(idx) ? char?.skills?.[idx] : null;
+      const skillName = skill?.name || rollSkillBtn.getAttribute("data-skill-name") || "Perícia";
+      const attr = rollSkillBtn.getAttribute("data-attr") || "";
+
+      if (skill) {
+        const hasSpec = hasSkillSpecialization(skill);
+        const useSpec = isSkillSpecActive(skill);
+        const specName = hasSpec ? skill.spec.trim() : "";
+        const rawWithoutSpec = (Number(skill.rating) || 0) + getAttributeTotal(char, skill.attr) + calculateWoundPenalty(char);
+        const rawPool = rawWithoutSpec + (useSpec ? 2 : 0);
+        const pool = calculateSkillDicePool(char, skill);
+        openDiceModal({
+          title: `PERÍCIA // ${skillName.toUpperCase()}`,
+          pool,
+          rawPool,
+          skillName,
+          attributeName: attr,
+          hasSpec,
+          specName,
+          useSpec
+        });
+      } else {
+        const pool = parseInt(rollSkillBtn.getAttribute("data-pool"), 10) || 1;
+        openDiceModal({
+          title: `PERÍCIA // ${skillName.toUpperCase()}`,
+          pool,
+          skillName,
+          attributeName: attr
+        });
+      }
       return;
     }
 
@@ -1255,10 +1299,14 @@ function setupDelegatedEvents() {
       if (veh) {
         const poolData = calculateVehiclePilotingPool(store.get(), veh);
         openDiceModal({
-          title: `PILOTAGEM // ${veh.name.toUpperCase()}`,
+          title: `PILOTAGEM // ${(veh.name || "VEÍCULO").toUpperCase()}`,
           pool: poolData.total,
+          rawPool: poolData.rawTotal,
           skillName: `${poolData.skillName}${veh.pilotMode === "rv" ? " [RV FUSEADO +1D]" : ""}`,
-          attributeName: "Agilidade"
+          attributeName: "Agilidade",
+          hasSpec: poolData.hasSpec,
+          specName: poolData.specName,
+          useSpec: poolData.specActive
         });
       }
       return;
@@ -1272,7 +1320,7 @@ function setupDelegatedEvents() {
       if (veh) {
         const poolData = calculateVehicleDefensePool(store.get(), veh);
         openDiceModal({
-          title: `DEFESA VEICULAR // ${veh.name.toUpperCase()}`,
+          title: `DEFESA VEICULAR // ${(veh.name || "VEÍCULO").toUpperCase()}`,
           pool: poolData.total,
           skillName: `Defesa de Veículo${veh.pilotMode === "rv" ? " [RV FUSEADO +1D]" : ""}`,
           attributeName: "Agilidade + Lógica"
@@ -1289,10 +1337,14 @@ function setupDelegatedEvents() {
       if (veh) {
         const poolData = calculateVehicleRepairPool(store.get());
         openDiceModal({
-          title: `REPARO TÉCNICO // ${veh.name.toUpperCase()}`,
+          title: `REPARO TÉCNICO // ${(veh.name || "VEÍCULO").toUpperCase()}`,
           pool: poolData.total,
+          rawPool: poolData.rawTotal,
           skillName: "Engenharia (Conserto de Blindagem)",
-          attributeName: "Lógica"
+          attributeName: "Lógica",
+          hasSpec: poolData.hasSpec,
+          specName: poolData.specName,
+          useSpec: poolData.specActive
         });
       }
       return;
@@ -1308,10 +1360,14 @@ function setupDelegatedEvents() {
       if (veh && wep) {
         const poolData = calculateVehicleWeaponPool(store.get(), veh);
         openDiceModal({
-          title: `DISPARO // ${wep.name.toUpperCase()}`,
+          title: `DISPARO // ${(wep.name || "ARMA").toUpperCase()}`,
           pool: poolData.total,
+          rawPool: poolData.rawTotal,
           skillName: `Armas de Veículo: ${wep.damage || "8F"}${veh.pilotMode === "rv" ? " [RV +1D]" : ""}`,
-          attributeName: "Agilidade"
+          attributeName: "Agilidade",
+          hasSpec: poolData.hasSpec,
+          specName: poolData.specName,
+          useSpec: poolData.specActive
         });
       }
       return;
@@ -1743,6 +1799,7 @@ function setupDelegatedEvents() {
             category: attrNames[attrKey] || attrKey,
             rating: 1,
             spec: "",
+            specActive: true,
             description: "",
             isCustom: true
           });
@@ -1754,6 +1811,7 @@ function setupDelegatedEvents() {
             category: attrNames[attrKey] || attrKey,
             rating: 1,
             spec: "",
+            specActive: true,
             description: presetObj ? presetObj.desc : (getSkillDescription(selectedVal, attrKey) || ""),
             isCustom: false
           });
@@ -1776,9 +1834,18 @@ function setupDelegatedEvents() {
 function registerServiceWorker() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js")
-        .then(reg => console.log("[SRA Terminal] Service Worker linked:", reg.scope))
+      navigator.serviceWorker.register("./sw.js?v=43", { updateViaCache: "none" })
+        .then(reg => {
+          console.log("[SRA Terminal] Service Worker linked:", reg.scope);
+          if (typeof reg.update === "function") {
+            reg.update();
+          }
+        })
         .catch(err => console.warn("[SRA Terminal] SW registration skipped in file protocol:", err));
+    });
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      console.log("[SRA Terminal] Novo Service Worker ativo e controlando a página.");
     });
   }
 }

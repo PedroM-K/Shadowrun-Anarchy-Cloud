@@ -1,19 +1,24 @@
 // Service worker para funcionamento offline (PWA)
 
-const CACHE_NAME = "sr-anarchy-sheet-v41";
+const CACHE_NAME = "sr-anarchy-sheet-v43";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./manifest.json",
   "./css/fonts.css",
   "./css/theme.css",
+  "./css/theme.css?v=43",
   "./css/animations.css",
+  "./css/animations.css?v=43",
   "./css/layout.css",
+  "./css/layout.css?v=43",
   "./css/components.css",
-  "./js/bundle.js"
+  "./css/components.css?v=43",
+  "./js/bundle.js",
+  "./js/bundle.js?v=43"
 ];
 
-// Instalação: baixa os arquivos essenciais para o cache
+// Instalação: baixa os arquivos essenciais para o cache e ativa imediatamente
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -22,7 +27,7 @@ self.addEventListener("install", (event) => {
   );
 });
 
-// Ativação: limpa versões antigas do cache
+// Ativação: limpa versões antigas do cache e assume o controle dos clientes
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keyList) => {
@@ -37,10 +42,51 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Busca: tenta responder do cache primeiro; se não houver, busca na rede
+// Busca: Network-First para código da aplicação (HTML, JS, CSS, JSON)
+// Garante que o usuário sempre receba a versão mais recente ao dar F5 online,
+// enquanto mantém suporte offline completo com fallback no cache.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
+  const url = new URL(event.request.url);
+  const isSameOrigin = url.origin === self.location.origin;
+
+  // Se for navegação ou arquivo de código/estilo da aplicação
+  const isCodeAsset = isSameOrigin && (
+    event.request.mode === "navigate" ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith(".js") ||
+    url.pathname.endsWith(".css") ||
+    url.pathname.endsWith(".json") ||
+    url.pathname === "/" ||
+    url.pathname.endsWith("/")
+  );
+
+  if (isCodeAsset) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          return caches.match(event.request).then((cachedResponse) => {
+            if (cachedResponse) return cachedResponse;
+            if (event.request.mode === "navigate") {
+              return caches.match("./index.html");
+            }
+          });
+        })
+    );
+    return;
+  }
+
+  // Para outros recursos (ex: fontes, ícones): Cache-First com fallback para rede
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
@@ -51,7 +97,7 @@ self.addEventListener("fetch", (event) => {
         if (
           networkResponse &&
           networkResponse.status === 200 &&
-          (event.request.url.startsWith("http") || event.request.url.includes("fonts.gstatic.com"))
+          (url.protocol.startsWith("http") || url.hostname.includes("fonts.gstatic.com"))
         ) {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
@@ -59,10 +105,6 @@ self.addEventListener("fetch", (event) => {
           });
         }
         return networkResponse;
-      }).catch(() => {
-        if (event.request.mode === "navigate") {
-          return caches.match("./index.html");
-        }
       });
     })
   );
