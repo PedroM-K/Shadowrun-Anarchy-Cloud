@@ -15,6 +15,9 @@ const requiredFiles = [
   "css/animations.css",
   "css/layout.css",
   "css/components.css",
+  "js/vendor/supabase.js",
+  "js/cloud.js",
+  "js/campaigns.js",
   "js/bundle.js",
   "icons/icon.svg",
   "icons/icon.png",
@@ -207,6 +210,14 @@ this.calculateSkillDicePool = calculateSkillDicePool;
 this.calculateVehiclePilotingPool = calculateVehiclePilotingPool;
 this.calculateVehicleWeaponPool = calculateVehicleWeaponPool;
 this.calculateVehicleRepairPool = calculateVehicleRepairPool;
+this.calculateDefensePool = calculateDefensePool;
+this.calculatePerceptionPool = calculatePerceptionPool;
+this.calculateMentalDefensePool = calculateMentalDefensePool;
+this.calculateMatrixDefensePool = calculateMatrixDefensePool;
+this.isValidUuid = isValidUuid;
+this.generateCharacterUuid = generateCharacterUuid;
+this.LICENSE_TEXT = LICENSE_TEXT;
+this.THIRD_PARTY_NOTICES_TEXT = THIRD_PARTY_NOTICES_TEXT;
 `, rulesSandbox);
 
 // 4.0: Personagem padrão inicia sem armadura (armorRating: 0)
@@ -414,6 +425,200 @@ if (normSpecChar.skills[0].specActive !== false || normSpecChar.skills[1].specAc
   process.exit(1);
 }
 console.log("  OK: Normalização preserva specActive=false e define padrão true em fichas legadas.");
+
+// 7. Testes de Integridade, Regressão e Licenças
+console.log("\n[TESTE 7] Regressão de bugs, duplicação, reservas de combate e licenças...");
+
+// 7.1 Preserva o nome "Kage" se escolhido pelo jogador
+const kageNorm = rulesSandbox.normalizeCharacterSkills({
+  character: { alias: "Kage", name: "Kage Shiranui" }
+});
+if (kageNorm.character.alias !== "Kage" || kageNorm.character.name !== "Kage Shiranui") {
+  console.error("ERRO: normalizeCharacterSkills não deveria apagar alias/name 'Kage':", kageNorm.character);
+  process.exit(1);
+}
+console.log("  OK: Nome e apelido 'Kage' preservados sem apagar ficha do usuário.");
+
+// 7.2 Verifica que electron/main.js chama restoreFullBackup (não restoreBackup inexistente)
+const mainJsSrc = fs.readFileSync(path.resolve("electron/main.js"), "utf8");
+if (mainJsSrc.includes("storageService.restoreBackup(")) {
+  console.error("ERRO: electron/main.js ainda chama storageService.restoreBackup (método inexistente).");
+  process.exit(1);
+}
+if (!mainJsSrc.includes("storageService.restoreFullBackup(")) {
+  console.error("ERRO: electron/main.js deveria chamar storageService.restoreFullBackup.");
+  process.exit(1);
+}
+console.log("  OK: electron/main.js chama storageService.restoreFullBackup corretamente.");
+
+// 7.3 Verifica duplicação preservando character.name original
+const storageJsCode = fs.readFileSync(path.resolve("js/storage.js"), "utf8")
+  .replace(/import\s+[\s\S]*?from\s+[\'"][^\'"]+[\'"];?/g, "")
+  .replace(/export\s+(async\s+function|function|const|let|var)\s+/g, "$1 ");
+const memStore = {};
+const storageSandbox = {
+  window: {},
+  localStorage: {
+    getItem: (k) => (k in memStore ? memStore[k] : null),
+    setItem: (k, v) => { memStore[k] = String(v); },
+    removeItem: (k) => { delete memStore[k]; }
+  },
+  console,
+  generateCharacterUuid: rulesSandbox.generateCharacterUuid,
+  deleteCloudCharacter: () => Promise.resolve({ success: true }),
+  createDefaultCharacter: rulesSandbox.createDefaultCharacter,
+  normalizeCharacterSkills: rulesSandbox.normalizeCharacterSkills,
+  STORAGE_KEY: "k1",
+  STORAGE_ROSTER_KEY: "k2",
+  STORAGE_ACTIVE_ID_KEY: "k3",
+  STORAGE_BACKUP_PREFIX: "b_",
+  STORAGE_THEME_KEY: "t1",
+  DEFAULT_THEME_ID: "matrix"
+};
+vm.runInNewContext(storageJsCode + ";this.saveRoster=saveRoster;this.duplicateCharacterInRoster=duplicateCharacterInRoster;", storageSandbox);
+storageSandbox.saveRoster([
+  { id: "c_dup_1", character: { alias: "Ghostwire", name: "Jax Valentine" }, qualities: [] }
+]);
+const duplicated = storageSandbox.duplicateCharacterInRoster("c_dup_1");
+if (duplicated.character.alias !== "Ghostwire (Cópia)" || duplicated.character.name !== "Jax Valentine") {
+  console.error("ERRO: duplicateCharacterInRoster corrompeu alias/name:", duplicated.character);
+  process.exit(1);
+}
+console.log("  OK: Duplicação de ficha preserva o Nome Legal original.");
+
+// 7.4 Reservas derivadas de defesa, percepção, defesa mental e matriz
+const combatChar = {
+  attributes: { agi: { base: 4, mod: 1 }, log: { base: 3, mod: 0 }, wil: { base: 4, mod: 0 } },
+  condition: { physicalDamage: 3, stunDamage: 0 },
+  shadowAmps: [{ name: "Reflexos com Fio", level: 2, effect: "" }]
+};
+const defPool = rulesSandbox.calculateDefensePool(combatChar);
+const percPool = rulesSandbox.calculatePerceptionPool(combatChar);
+const mentPool = rulesSandbox.calculateMentalDefensePool(combatChar);
+const matPool = rulesSandbox.calculateMatrixDefensePool(combatChar);
+if (defPool.total !== 9 || percPool.total !== 6 || mentPool.total !== 6 || matPool.total !== 5) {
+  console.error("ERRO: Reservas de combate/percepção incorretas:", { defPool, percPool, mentPool, matPool });
+  process.exit(1);
+}
+console.log("  OK: Reservas de Defesa, Percepção, Defesa Mental e Matriz calculadas corretamente.");
+
+// 7.5 Textos legais sincronizados com LICENSE.md e THIRD-PARTY-NOTICES.md
+const diskLicense = fs.readFileSync(path.resolve("LICENSE.md"), "utf8").replace(/\r\n/g, "\n");
+const diskNotices = fs.readFileSync(path.resolve("THIRD-PARTY-NOTICES.md"), "utf8").replace(/\r\n/g, "\n");
+if (rulesSandbox.LICENSE_TEXT !== diskLicense || rulesSandbox.THIRD_PARTY_NOTICES_TEXT !== diskNotices) {
+  console.error("ERRO: LICENSE_TEXT / THIRD_PARTY_NOTICES_TEXT em js/constants.js estão dessincronizados dos arquivos Markdown.");
+  process.exit(1);
+}
+console.log("  OK: LICENSE_TEXT e THIRD_PARTY_NOTICES_TEXT sincronizados com LICENSE.md e THIRD-PARTY-NOTICES.md.");
+
+// 8. Testes dos módulos de nuvem e campanhas (UUID, Serialização e Convites)
+console.log("\n[TESTE 8] Validação de UUIDs, serialização em nuvem e links de convite...");
+
+const uuidA = rulesSandbox.generateCharacterUuid();
+const uuidB = rulesSandbox.generateCharacterUuid();
+if (!rulesSandbox.isValidUuid(uuidA) || !rulesSandbox.isValidUuid(uuidB) || uuidA === uuidB) {
+  console.error("ERRO: generateCharacterUuid / isValidUuid inválidos:", { uuidA, uuidB });
+  process.exit(1);
+}
+if (rulesSandbox.isValidUuid("char_123456") || rulesSandbox.isValidUuid("")) {
+  console.error("ERRO: isValidUuid deveria rejeitar IDs legados ou vazios.");
+  process.exit(1);
+}
+console.log("  OK: Geração e validação de UUID v4 funcionando.");
+
+const cloudJsCode = fs.readFileSync(path.resolve("js/cloud.js"), "utf8")
+  .replace(/import\s+[\s\S]*?from\s+[\'"][^\'"]+[\'"];?/g, "")
+  .replace(/export\s+(async\s+function|function|const|let|var)\s+/g, "$1 ");
+const cloudSandbox = {
+  window: {},
+  console,
+  URL,
+  APP_WEB_URL: "https://pedrom-k.github.io/Shadowrun-Anarchy-Cloud/",
+  SUPABASE_URL: "https://jvqapjwrwmvxkmsxkoyg.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+  isValidUuid: rulesSandbox.isValidUuid,
+  generateCharacterUuid: rulesSandbox.generateCharacterUuid,
+  normalizeCharacterSkills: rulesSandbox.normalizeCharacterSkills
+};
+vm.runInNewContext(
+  cloudJsCode + ";this.prepareCharacterForCloud=prepareCharacterForCloud;this.hydrateCloudCharacterRow=hydrateCloudCharacterRow;",
+  cloudSandbox
+);
+
+const preparedLegacy = cloudSandbox.prepareCharacterForCloud({
+  id: "char_legacy_123",
+  character: { name: "Dex", alias: "Static" },
+  skills: []
+});
+if (!rulesSandbox.isValidUuid(preparedLegacy.id) || preparedLegacy.local_legacy_id !== "char_legacy_123" || preparedLegacy.alias !== "Static") {
+  console.error("ERRO: prepareCharacterForCloud falhou em converter ficha legada:", preparedLegacy);
+  process.exit(1);
+}
+const fixedUuid = "11111111-1111-4111-8111-111111111111";
+const preparedUuid = cloudSandbox.prepareCharacterForCloud({
+  id: fixedUuid,
+  character: { name: "Kestrel", alias: "Nova" },
+  skills: []
+});
+if (preparedUuid.id !== fixedUuid || preparedUuid.local_legacy_id !== null) {
+  console.error("ERRO: prepareCharacterForCloud deveria preservar UUID válido:", preparedUuid);
+  process.exit(1);
+}
+const hydrated = cloudSandbox.hydrateCloudCharacterRow({
+  id: fixedUuid,
+  owner_id: "22222222-2222-4222-8222-222222222222",
+  updated_at: "2026-11-27T12:00:00Z",
+  sheet_data: {
+    id: "old",
+    character: { alias: "Nova" },
+    skills: [{ name: "Furtividade", attr: "agi", rating: 3, spec: "Urbana", specActive: false }]
+  }
+});
+if (hydrated.id !== fixedUuid || hydrated._ownerId !== "22222222-2222-4222-8222-222222222222" || hydrated.skills[0].specActive !== false) {
+  console.error("ERRO: hydrateCloudCharacterRow incorreto:", hydrated);
+  process.exit(1);
+}
+console.log("  OK: Serialização, conversão legada e hidratação de fichas em nuvem validadas.");
+
+const campaignsJsCode = fs.readFileSync(path.resolve("js/campaigns.js"), "utf8")
+  .replace(/import\s+[\s\S]*?from\s+[\'"][^\'"]+[\'"];?/g, "")
+  .replace(/export\s+(async\s+function|function|const|let|var)\s+/g, "$1 ");
+const campaignsSandbox = {
+  window: {},
+  console,
+  URL,
+  APP_WEB_URL: "https://pedrom-k.github.io/Shadowrun-Anarchy-Cloud/",
+  isValidUuid: rulesSandbox.isValidUuid,
+  getCloudAuthState: () => ({ isAuthenticated: false }),
+  createCloudCampaign: async () => {},
+  fetchMyCampaigns: async () => [],
+  regenerateCloudCampaignInvite: async () => "",
+  lookupCloudCampaignInvite: async () => null,
+  joinCloudCampaignByCode: async () => null,
+  updateCloudMemberCharacter: async () => true,
+  leaveCloudCampaign: async () => true,
+  removeCloudCampaignPlayer: async () => true,
+  deleteCloudCampaign: async () => true,
+  fetchCampaignGmRoster: async () => [],
+  fetchCampaignDiceRolls: async () => [],
+  subscribeCampaignRealtime: () => null,
+  subscribeUserCharactersRealtime: () => null,
+  unsubscribeRealtimeChannel: () => {}
+};
+vm.runInNewContext(
+  campaignsJsCode + ";this.extractInviteCode=extractInviteCode;this.buildCampaignInviteLink=buildCampaignInviteLink;",
+  campaignsSandbox
+);
+
+if (
+  campaignsSandbox.extractInviteCode("https://pedrom-k.github.io/Shadowrun-Anarchy-Cloud/?campanha=sr-ab12cd34") !== "SR-AB12CD34" ||
+  campaignsSandbox.extractInviteCode("  sr-99aa88bb  ") !== "SR-99AA88BB" ||
+  campaignsSandbox.buildCampaignInviteLink("sr-1234abcd") !== "https://pedrom-k.github.io/Shadowrun-Anarchy-Cloud/?campanha=SR-1234ABCD"
+) {
+  console.error("ERRO: extractInviteCode ou buildCampaignInviteLink retornou valor inesperado.");
+  process.exit(1);
+}
+console.log("  OK: Extração e geração de links de convite de campanha funcionando.");
 
 // Limpeza da pasta de testes
 try {

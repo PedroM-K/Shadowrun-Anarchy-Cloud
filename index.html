@@ -14,10 +14,10 @@
 
 
   <!-- Folhas de estilo -->
-  <link rel="stylesheet" href="./css/theme.css?v=43">
-  <link rel="stylesheet" href="./css/animations.css?v=43">
-  <link rel="stylesheet" href="./css/layout.css?v=43">
-  <link rel="stylesheet" href="./css/components.css?v=43">
+  <link rel="stylesheet" href="./css/theme.css?v=45">
+  <link rel="stylesheet" href="./css/animations.css?v=45">
+  <link rel="stylesheet" href="./css/layout.css?v=45">
+  <link rel="stylesheet" href="./css/components.css?v=45">
 </head>
 
 <body>
@@ -35,33 +35,35 @@
         <button id="btn-mobile-nav" class="btn-term btn-term-sm mobile-nav-toggle" aria-label="Abrir Menu">
           ☰
         </button>
-        <span class="sys-logo-tag">SYS // SRA-2080</span>
+        <span class="sys-logo-tag">SRA-2080</span>
         <div class="sys-title-group">
-          <h1>GERENCIAMENTO <span style="color: var(--term-green);">DE RUNNER</span></h1>
-          <div class="sub">SHADOWRUN: ANARCHY — GERENCIADOR DE FICHAS</div>
+          <h1>SHADOWRUN: <span style="color: var(--term-green);">ANARCHY</span></h1>
+          <div class="sub">GERENCIADOR DE FICHAS</div>
         </div>
       </div>
 
-      <!-- Indicadores centrais -->
+      <!-- Barra unificada de indicadores -->
       <div class="header-center">
-        <div class="hud-stat-pill">
-          <span>USER:</span>
-          <strong id="header-user-display" style="color: var(--term-green);">---</strong>
-        </div>
-        <div class="hud-stat-pill">
-          <span>NODE:</span>
-          <span class="sys-tag" style="color: var(--term-cyan);">LOCAL_SECURE</span>
-        </div>
-        <div class="hud-stat-pill">
-          <span>STATUS:</span>
-          <span class="led-indicator led-green"></span>
-          <span style="color: var(--text-bright);">ONLINE</span>
+        <div class="hud-status-bar">
+          <span class="hud-bar-seg">
+            <span class="led-indicator led-green"></span>
+            <span class="seg-label">RUNNER:</span>
+            <strong id="header-user-display" class="seg-value seg-runner" style="color: var(--term-green);">---</strong>
+          </span>
+          <span class="hud-bar-seg">
+            <span class="seg-label">FERIMENTOS:</span>
+            <strong id="header-wound-display" class="seg-value" style="color: var(--term-green);">0</strong>
+          </span>
+          <span class="hud-bar-seg">
+            <span class="seg-label">TRUNFO:</span>
+            <strong id="header-edge-display" class="seg-value" style="color: var(--term-green);">1</strong>
+          </span>
         </div>
       </div>
 
       <!-- Ações rápidas -->
       <div class="header-right">
-        <button id="btn-header-theme" class="btn-term" title="Alterar Cor do Tema do Terminal">
+        <button id="btn-header-theme" class="btn-term" title="Alterar Cor do Tema">
           <span class="theme-swatch-dot" id="header-theme-dot"></span><span class="btn-theme-label">TEMA</span>
         </button>
         <button id="btn-header-sheets" class="btn-term btn-term-primary" title="Gerenciar Múltiplas Fichas de Personagem">
@@ -70,7 +72,7 @@
         <button id="btn-header-save" class="btn-term" title="Salvar Ficha Atual Manualmente">
           SALVAR
         </button>
-        <button id="btn-header-dice" class="btn-term" title="Abrir Matrix Dice Roller">
+        <button id="btn-header-dice" class="btn-term" title="Abrir Rolador de Dados D6">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: -1px;" aria-hidden="true">
             <rect x="3" y="3" width="18" height="18" rx="2"/>
             <circle cx="8" cy="8" r="1.3" fill="currentColor"/>
@@ -80,11 +82,15 @@
             <circle cx="16" cy="16" r="1.3" fill="currentColor"/>
           </svg><span class="btn-dice-label">D6</span>
         </button>
-        <button id="btn-header-export" class="btn-term btn-header-extra" title="Exportar JSON da Ficha">
-          EXPORTAR
+        <button id="btn-header-pdf" class="btn-term btn-header-extra" style="display: none;" title="Exportar Ficha para PDF (Ctrl+P)">
+          PDF
         </button>
-        <button id="btn-header-import" class="btn-term btn-header-extra" title="Importar JSON da Ficha">
-          IMPORTAR
+        <button id="btn-header-campaigns" class="btn-term btn-header-extra" title="Campanhas e Mesa Online">
+          MESA
+        </button>
+        <button id="btn-header-auth" class="btn-term btn-auth-account" title="Entrar, Criar Conta e Sincronização na Nuvem">
+          <span class="led-indicator led-amber" id="header-auth-dot"></span>
+          <span id="header-auth-label">ENTRAR</span>
         </button>
         <input type="file" id="file-import-input" accept=".json,application/json" style="display: none;" />
       </div>
@@ -101,14 +107,14 @@
       <aside class="terminal-sidebar" id="terminal-sidebar">
         <!-- Botão fechar no mobile -->
         <div class="sidebar-mobile-header">
-          <span class="sidebar-mobile-title">// NAVEGAÇÃO</span>
+          <span class="sidebar-mobile-title">NAVEGAÇÃO</span>
           <button type="button" id="btn-close-sidebar" class="btn-term btn-term-sm" title="Fechar Menu">✕</button>
         </div>
 
         <!-- Resumo do personagem na barra lateral -->
-        <div class="sidebar-runner-card bracket-box">
+        <div class="sidebar-runner-card">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
-            <div class="tag" style="margin: 0;">// ACTIVE RUNNER</div>
+            <div class="tag" style="margin: 0;">RUNNER ATIVO</div>
             <button id="btn-sidebar-sheets" class="btn-term btn-term-sm" title="Gerenciar Fichas" style="padding: 0.15rem 0.45rem; font-size: 0.65rem; color: var(--term-green); border-color: var(--term-green-border);">
               FICHAS (<span id="sidebar-sheets-count">1</span>) ▾
             </button>
@@ -121,24 +127,38 @@
         </div>
 
         <!-- Links das abas -->
-        <nav class="sidebar-nav-list" aria-label="Navegação do Terminal">
+        <nav class="sidebar-nav-list" aria-label="Navegação da Ficha">
           <button class="nav-link-btn active" data-tab="overview">
-            <span class="nav-idx">01</span> // PERFIL & ATRIBUTOS
+            <span class="nav-idx">01</span> Perfil &amp; Atributos
           </button>
           <button class="nav-link-btn" data-tab="skills">
-            <span class="nav-idx">02</span> // PERÍCIAS DE AÇÃO
+            <span class="nav-idx">02</span> Perícias de Ação
           </button>
           <button class="nav-link-btn" data-tab="gear">
-            <span class="nav-idx">03</span> // ARSENAL, ITENS & VEÍCULOS
+            <span class="nav-idx">03</span> Arsenal, Itens &amp; Veículos
           </button>
           <button class="nav-link-btn" data-tab="notes">
-            <span class="nav-idx">04</span> // CONTATOS & DOSSIÊ
+            <span class="nav-idx">04</span> Contatos &amp; Notas
+          </button>
+          <button class="nav-link-btn" data-tab="campaigns">
+            <span class="nav-idx">05</span> Campanhas &amp; Mesa
           </button>
         </nav>
       </aside>
 
       <!-- Conteúdo das abas -->
       <main class="terminal-main-deck">
+
+        <!-- Banner fixo quando o Mestre está inspecionando/editando a ficha de um jogador -->
+        <div id="gm-inspect-banner" class="gm-inspect-banner" style="display: none;">
+          <div class="gm-inspect-info">
+            <span class="sys-tag" style="color: var(--term-amber); border-color: var(--term-amber);">MODO MESTRE</span>
+            <span id="gm-inspect-text">Visualizando ficha do jogador</span>
+          </div>
+          <button type="button" id="btn-exit-gm-inspect" class="btn-term btn-term-sm" style="border-color: var(--term-amber); color: var(--term-amber-bright);">
+            ← VOLTAR À CAMPANHA
+          </button>
+        </div>
 
         <!-- Abas horizontais no mobile -->
         <nav class="mobile-tabs-bar" aria-label="Navegação Rápida de Abas">
@@ -149,10 +169,13 @@
             <span class="nav-idx">02</span> PERÍCIAS
           </button>
           <button type="button" class="nav-link-btn" data-tab="gear">
-            <span class="nav-idx">03</span> ARSENAL / VEÍCULOS
+            <span class="nav-idx">03</span> ARSENAL
           </button>
           <button type="button" class="nav-link-btn" data-tab="notes">
             <span class="nav-idx">04</span> DOSSIÊ
+          </button>
+          <button type="button" class="nav-link-btn" data-tab="campaigns">
+            <span class="nav-idx">05</span> MESA
           </button>
         </nav>
 
@@ -204,18 +227,18 @@
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
               <!-- Dados do personagem -->
               <div class="term-panel bracket-box">
-                <div class="term-panel-header" style="padding: 0.4rem 0.85rem;">
+                <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
                   <div class="term-panel-title">
-                    <span class="prefix">01.1 //</span> DOSSIÊ DO RUNNER
+                    <span class="prefix">01.1</span> Perfil do Runner
                   </div>
-                  <span class="sys-tag" style="color: var(--term-green);">IDENT_RECORD</span>
+                  <span id="panel-level-badge" class="sys-tag" style="color: var(--term-green);">INCURSOR DE RUA</span>
                 </div>
                 <div class="term-panel-body" style="padding: 0.65rem 0.85rem;">
                   <!-- Nome de rua -->
                   <div class="field-block" style="margin-bottom: 0.45rem;">
                     <div class="field-label">
                       <span>NOM DE GUERRE</span>
-                      <span class="code">ALIAS_SEC</span>
+                      <span class="code">APELIDO</span>
                     </div>
                     <input type="text" id="char-alias" class="field-input identity-field" data-field="alias"
                       style="font-family: var(--font-heading); font-size: 1.15rem; font-weight: 700; color: var(--term-green); letter-spacing: 1px;"
@@ -317,7 +340,7 @@
                   </div>
 
                   <!-- Pontos de criação -->
-                  <div id="creation-audit-strip" class="creation-audit-strip bracket-box" style="padding: 0.45rem 0.75rem; background: var(--bg-elevated); border: 1px solid var(--border-panel); font-family: var(--font-mono); font-size: 0.74rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem;">
+                  <div id="creation-audit-strip" class="creation-audit-strip" style="padding: 0.45rem 0.75rem; background: var(--bg-elevated); border: 1px solid var(--border-panel); border-radius: var(--radius-xs); font-family: var(--font-mono); font-size: 0.74rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem;">
                     <div class="creation-audit-left" style="display: flex; align-items: center; gap: 0.65rem; flex: 1; min-width: 220px; flex-wrap: wrap;">
                       <span style="color: var(--text-muted); font-weight: 700; white-space: nowrap;">PONTOS DE CRIAÇÃO:</span>
                       <select id="char-gameLevel" class="field-input identity-field audit-level-select" data-field="gameLevel" title="Nível de Jogo / Pontos de Criação" style="flex: 1; min-width: 180px;">
@@ -336,11 +359,11 @@
 
               <!-- Lances e Disposições -->
               <div class="term-panel bracket-box">
-                <div class="term-panel-header" style="padding: 0.4rem 0.85rem;">
+                <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
                   <div class="term-panel-title">
-                    <span class="prefix">01.2 //</span> LANCES &amp; DISPOSIÇÕES
+                    <span class="prefix">01.2</span> Lances &amp; Disposições
                   </div>
-                  <span class="sys-tag" style="color: var(--term-purple);">NARRATIVE_LOG</span>
+                  <span id="panel-cues-badge" class="sys-tag" style="color: var(--term-purple);">0 LANCES • 0 DISP</span>
                 </div>
                 <div class="term-panel-body" style="padding: 0.65rem 0.85rem;">
                   <div class="cues-disp-grid">
@@ -370,20 +393,20 @@
 
             <!-- Monitores de condição -->
             <div class="term-panel bracket-box">
-              <div class="term-panel-header" style="padding: 0.4rem 0.85rem;">
+              <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
                 <div class="term-panel-title">
-                  <span class="prefix">01.3 //</span> MONITORES DE CONDIÇÃO
+                  <span class="prefix">01.3</span> Monitores de Condição
                 </div>
-                <span class="sys-tag" style="color: var(--term-red);">VITAL_SIGNS</span>
+                <span id="panel-monitors-badge" class="sys-tag" style="color: var(--term-green);">SEM FERIMENTOS</span>
               </div>
               <div class="term-panel-body" style="padding: 0.65rem 0.85rem;">
                 <div class="monitors-container">
                   <!-- Banner quando sem armadura -->
-                  <div id="unarmored-alert-banner" class="unarmored-alert-banner bracket-box" style="display: flex;">
+                  <div id="unarmored-alert-banner" class="unarmored-alert-banner" style="display: flex;">
                     <div class="unarmored-alert-content">
                       <div class="unarmored-alert-badge">⛉</div>
                       <div class="unarmored-alert-text">
-                        <div class="unarmored-alert-title">// SEM ARMADURA</div>
+                        <div class="unarmored-alert-title">Sem Armadura Equipada</div>
                       </div>
                     </div>
                     <div class="unarmored-alert-actions">
@@ -492,11 +515,11 @@
           <div class="deck-grid-attrs-compact" style="margin-top: 0.85rem;">
             <!-- Atributos principais -->
             <div class="term-panel bracket-box" style="display: flex; flex-direction: column;">
-              <div class="term-panel-header" style="padding: 0.4rem 0.85rem;">
+              <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
                 <div class="term-panel-title">
-                  <span class="prefix">01.4 //</span> ATRIBUTOS PRIMÁRIOS
+                  <span class="prefix">01.4</span> Atributos Primários
                 </div>
-                <span class="sys-tag" style="color: var(--term-green);">PHYSICAL_MENTAL</span>
+                <span id="panel-attrs-badge" class="sys-tag" style="color: var(--term-green);">ATRIBUTOS: 0 / 16</span>
               </div>
               <div class="term-panel-body"
                 style="padding: 0.55rem 0.85rem; display: flex; flex-direction: column; justify-content: space-between; flex: 1;">
@@ -506,11 +529,11 @@
 
             <!-- Recursos especiais (Trunfo e Essência) -->
             <div class="term-panel bracket-box" style="display: flex; flex-direction: column;">
-              <div class="term-panel-header" style="padding: 0.4rem 0.85rem;">
+              <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
                 <div class="term-panel-title">
-                  <span class="prefix">01.5 //</span> TRUNFO & ESSÊNCIA
+                  <span class="prefix">01.5</span> Trunfo &amp; Essência
                 </div>
-                <span class="sys-tag" style="color: var(--term-cyan);">SPECIAL_RESOURCES</span>
+                <span id="panel-essence-badge" class="sys-tag" style="color: var(--term-cyan);">ESSÊNCIA 6.00</span>
               </div>
               <div class="term-panel-body"
                 style="padding: 0.55rem 0.85rem; display: flex; flex-direction: column; justify-content: space-between; flex: 1;">
@@ -521,9 +544,9 @@
 
           <!-- Qualidades e defeitos -->
           <div class="term-panel bracket-box" id="qualities-panel" style="margin-top: 0.85rem;">
-            <div class="term-panel-header" style="padding: 0.4rem 0.85rem;">
+            <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
               <div class="term-panel-title">
-                <span class="prefix">01.6 //</span> QUALIDADES DO RUNNER
+                <span class="prefix">01.6</span> Qualidades do Runner
               </div>
               <div class="qualities-header-actions">
                 <span id="qualities-status-badge" class="sys-tag" style="color: var(--term-green);">
@@ -543,7 +566,7 @@
           <div class="term-panel bracket-box">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">02.1 //</span> PERÍCIAS DE AÇÃO
+                <span class="prefix">02.1</span> Perícias de Ação
               </div>
               <span id="tab-skills-header-points" class="sys-tag" style="color: var(--term-cyan); font-weight: 700;" title="Pontos de perícia gastos na criação">PERÍCIAS: 0 / 12</span>
             </div>
@@ -555,7 +578,7 @@
           <div class="term-panel bracket-box">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">02.2 //</span> PERÍCIAS DE CONHECIMENTO & IDIOMAS
+                <span class="prefix">02.2</span> Perícias de Conhecimento &amp; Idiomas
               </div>
               <button id="btn-add-ks" class="btn-term btn-term-sm">+ CONHECIMENTO</button>
             </div>
@@ -570,7 +593,7 @@
           <!-- Barra de sub-abas da Carga, Equipamentos e Veículos -->
           <div class="gear-subtabs-nav" role="tablist" aria-label="Filtro de Carga e Veículos">
             <button type="button" class="gear-subtab-btn active" data-subtab="all">
-              <span class="subtab-prefix">//</span> TODOS OS ITENS
+              TODOS OS ITENS
             </button>
             <button type="button" class="gear-subtab-btn" data-subtab="weapons">
               <span class="subtab-prefix">03.1</span> ARSENAL
@@ -582,7 +605,7 @@
               <span class="subtab-prefix">03.3</span> EQUIPAMENTOS
             </button>
             <button type="button" class="gear-subtab-btn" data-subtab="vehicles">
-              <span class="subtab-prefix">03.4</span> VEÍCULOS & DRONES <span id="badge-vehicles-count" class="subtab-counter">0</span>
+              <span class="subtab-prefix">03.4</span> VEÍCULOS &amp; DRONES <span id="badge-vehicles-count" class="subtab-counter">0</span>
             </button>
           </div>
 
@@ -590,7 +613,7 @@
           <div class="term-panel bracket-box gear-section-panel" id="panel-gear-weapons" style="margin-bottom: 1.25rem;">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">03.1 //</span> ARSENAL REGISTRADO NO SISTEMA
+                <span class="prefix">03.1</span> Arsenal
               </div>
               <button id="btn-add-weapon" class="btn-term btn-term-primary btn-term-sm">+ REGISTRAR ARMA</button>
             </div>
@@ -603,7 +626,7 @@
           <div class="term-panel bracket-box gear-section-panel" id="panel-gear-amps" style="margin-bottom: 1.25rem;">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">03.2 //</span> AMPLIFICAÇÕES
+                <span class="prefix">03.2</span> Amplificações (Shadow Amps)
               </div>
               <div style="display: flex; align-items: center; gap: 1rem;">
                 <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">
@@ -632,7 +655,7 @@
           <div class="term-panel bracket-box gear-section-panel" id="panel-gear-items" style="margin-bottom: 1.25rem;">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">03.3 //</span> EQUIPAMENTOS & ITENS
+                <span class="prefix">03.3</span> Equipamentos &amp; Itens
               </div>
               <button id="btn-add-gear" class="btn-term btn-term-sm">+ ITEM</button>
             </div>
@@ -645,7 +668,7 @@
           <div class="term-panel bracket-box gear-section-panel" id="panel-gear-vehicles">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">03.4 //</span> FROTA DE VEÍCULOS & DRONES
+                <span class="prefix">03.4</span> Frota de Veículos &amp; Drones
               </div>
               <button type="button" id="btn-add-vehicle-custom" class="btn-term btn-term-sm" title="Adicionar veículo ou drone personalizado">+ VEÍCULO</button>
             </div>
@@ -662,7 +685,7 @@
           <div class="term-panel bracket-box" style="margin-bottom: 1.25rem;">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">04.1 //</span> REDE DE CONTATOS
+                <span class="prefix">04.1</span> Rede de Contatos
               </div>
               <button id="btn-add-contact" class="btn-term btn-term-sm">+ CONTATO</button>
             </div>
@@ -675,15 +698,77 @@
           <div class="term-panel bracket-box">
             <div class="term-panel-header">
               <div class="term-panel-title">
-                <span class="prefix">04.2 //</span> DIÁRIO DE OPERAÇÕES & NOTAS CLANDESTINAS
+                <span class="prefix">04.2</span> Diário de Operações &amp; Notas
               </div>
-              <span class="sys-tag" style="color: var(--term-green);">ENCRYPTED_LOG</span>
+              <span id="panel-notes-badge" class="sys-tag" style="color: var(--text-muted);">0 CARACT.</span>
             </div>
             <div class="term-panel-body">
               <textarea id="char-notes" class="field-input field-input-mono"
                 style="min-height: 420px; font-size: 0.95rem; line-height: 1.6;"
-                placeholder="// Insira anotações de corridas, débitos, senhas de Matrix, coordenadas seguras e termos contratuais com megacorporações..."></textarea>
+                placeholder="Anotações de corridas, contatos, débitos, pistas e termos contratuais..."></textarea>
             </div>
+          </div>
+        </section>
+
+        <!-- Aba 5: Campanhas, Convites e Visão do Mestre -->
+        <section id="tab-campaigns" class="tab-pane">
+          <div id="campaigns-logged-out-box" class="term-panel bracket-box">
+            <div class="term-panel-header">
+              <div class="term-panel-title">
+                <span class="prefix">05.1</span> Conta na Nuvem &amp; Campanhas
+              </div>
+              <span class="sys-tag" style="color: var(--term-amber);">DESCONECTADO</span>
+            </div>
+            <div class="term-panel-body" style="display: flex; flex-direction: column; gap: 0.9rem; align-items: flex-start;">
+              <p style="margin: 0; font-size: 0.92rem; color: var(--text-main); line-height: 1.55;">
+                Entre ou crie uma conta gratuita para salvar todas as suas fichas automaticamente na nuvem (sem precisar guardar arquivos <code>.json</code>), entrar em campanhas pelo link enviado pelo Mestre e enviar suas rolagens de dados em tempo real.
+              </p>
+              <button type="button" id="btn-campaigns-open-auth" class="btn-term btn-term-primary">
+                ENTRAR OU CRIAR CONTA
+              </button>
+            </div>
+          </div>
+
+          <div id="campaigns-logged-in-box" style="display: none;">
+            <div class="deck-grid-2" style="margin-bottom: 1.1rem;">
+              <div class="term-panel bracket-box" style="margin-bottom: 0;">
+                <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
+                  <div class="term-panel-title">
+                    <span class="prefix">05.1</span> Entrar por Link ou Código
+                  </div>
+                </div>
+                <div class="term-panel-body" style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
+                  <input type="text" id="input-join-campaign-code" class="field-input field-input-mono" style="flex: 1; min-width: 180px;" placeholder="Cole o link da campanha ou código SR-..." autocomplete="off" />
+                  <button type="button" id="btn-join-campaign-lookup" class="btn-term btn-term-primary">ENTRAR NA MESA</button>
+                </div>
+              </div>
+
+              <div class="term-panel bracket-box" style="margin-bottom: 0;">
+                <div class="term-panel-header" style="padding: 0.45rem 0.85rem;">
+                  <div class="term-panel-title">
+                    <span class="prefix">05.2</span> Criar Campanha (Mestre)
+                  </div>
+                </div>
+                <div class="term-panel-body" style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
+                  <input type="text" id="input-new-campaign-name" class="field-input" style="flex: 1; min-width: 170px;" placeholder="Nome da campanha (ex: Sombras de Neo-São Paulo)" maxlength="80" autocomplete="off" />
+                  <button type="button" id="btn-create-campaign" class="btn-term btn-term-primary">+ CRIAR MESA</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="term-panel bracket-box">
+              <div class="term-panel-header">
+                <div class="term-panel-title">
+                  <span class="prefix">05.3</span> Minhas Campanhas
+                </div>
+                <button type="button" id="btn-refresh-campaigns" class="btn-term btn-term-sm" title="Atualizar lista de campanhas">ATUALIZAR</button>
+              </div>
+              <div class="term-panel-body">
+                <div id="campaigns-list-container" class="campaigns-list-grid"></div>
+              </div>
+            </div>
+
+            <div id="campaign-detail-container"></div>
           </div>
         </section>
 
@@ -693,14 +778,9 @@
     <!-- Rodapé -->
     <footer class="terminal-footbar">
       <div class="foot-group">
-        <div class="foot-item">
-          <span>LOCAL STORAGE:</span>
-          <span class="led-indicator led-green"></span>
-          <span style="color: var(--term-green);">OK</span>
-        </div>
         <div class="foot-item optional">
-          <span>NODE:</span>
-          <span style="color: var(--text-bright);">SECURE_CLIENT</span>
+          <span>ARMAZENAMENTO:</span>
+          <span id="footer-storage-label" style="color: var(--text-bright);">LOCAL</span>
         </div>
       </div>
 
@@ -714,8 +794,8 @@
 
       <div class="foot-group">
         <div class="foot-item optional">
-          <span>SCHEMA //</span>
-          <span style="color: var(--text-bright);">v1.0-SRA</span>
+          <span>VERSÃO</span>
+          <span id="footer-app-version" style="color: var(--text-bright);">v1.0.0</span>
         </div>
         <div class="foot-item author-foot-item">
           <span class="author-label">© 2026 Pedro Moreira de Souza</span>
@@ -728,13 +808,13 @@
   </div>
 
   <!-- Modal: Gerenciador de fichas -->
-  <div id="modal-sheets-manager" class="modal-backdrop">
+  <div id="modal-sheets-manager" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheets-modal-title">
     <div class="modal-window bracket-box modal-window-sheets">
       <div class="modal-header">
         <div>
-          <h3 style="margin: 0; color: var(--term-green); font-size: 1.05rem;">DOSSIÊ // GERENCIADOR DE FICHAS</h3>
+          <h3 id="sheets-modal-title" style="margin: 0; color: var(--term-green); font-size: 1.05rem;">Gerenciador de Fichas</h3>
           <div style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-muted);">
-            // GERENCIAMENTO MULTI-RUNNER (SHADOWRUN: ANARCHY)
+            Múltiplos personagens — Shadowrun: Anarchy
           </div>
         </div>
         <button id="btn-close-sheets-modal" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
@@ -745,10 +825,10 @@
         <div id="modal-active-sheet-summary"></div>
 
         <!-- Criar nova ficha -->
-        <div class="new-sheet-bar bracket-box">
+        <div class="new-sheet-bar">
           <div class="field-block" style="flex: 1; margin: 0;">
-            <div class="field-label" style="font-size: 0.65rem;">NOVA FICHA // NOM DE GUERRE OU IDENTIFICADOR</div>
-            <input type="text" id="input-new-sheet-name" class="field-input" placeholder="Ex: Kage, Chrome, Street Samurai..." autocomplete="off" />
+            <div class="field-label" style="font-size: 0.65rem;">NOVA FICHA — APELIDO OU NOME DO RUNNER</div>
+            <input type="text" id="input-new-sheet-name" class="field-input" placeholder="Ex: Ghostwire, Chrome, Street Samurai..." autocomplete="off" />
           </div>
           <button type="button" id="btn-modal-create-sheet" class="btn-term btn-term-primary" style="white-space: nowrap; height: 36px; padding: 0 1rem;">
             + CRIAR FICHA
@@ -757,8 +837,8 @@
 
         <!-- Lista de personagens -->
         <div class="sheets-section-title">
-          <span>COLEÇÃO DE RUNNERS NO TERMINAL</span>
-          <span class="sys-tag" style="color: var(--term-cyan);">TOTAL INDEPENDENTE</span>
+          <span>RUNNERS SALVOS</span>
+          <span class="sys-tag" style="color: var(--term-cyan);">ARMAZENAMENTO LOCAL</span>
         </div>
 
         <!-- Lista de fichas salvas -->
@@ -766,17 +846,23 @@
       </div>
 
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
           <button type="button" id="btn-modal-import" class="btn-term btn-term-sm">IMPORTAR JSON</button>
           <button type="button" id="btn-modal-export" class="btn-term btn-term-sm">EXPORTAR ATIVA</button>
+          <div id="sheets-desktop-actions" class="desktop-actions-cluster" style="display: none;">
+            <button type="button" id="btn-modal-backup" class="btn-term btn-term-sm" title="Exportar backup completo de todas as fichas">BACKUP TOTAL</button>
+            <button type="button" id="btn-modal-restore" class="btn-term btn-term-sm" title="Restaurar acervo a partir de um backup JSON">RESTAURAR BACKUP</button>
+            <button type="button" id="btn-modal-appdata" class="btn-term btn-term-sm" title="Abrir pasta local onde as fichas ficam salvas">PASTA %APPDATA%</button>
+            <button type="button" id="btn-modal-pdf" class="btn-term btn-term-sm" title="Exportar ficha ativa para PDF">EXPORTAR PDF</button>
+          </div>
         </div>
-        <button type="button" onclick="document.getElementById('modal-sheets-manager').classList.remove('active')" class="btn-term btn-term-sm">FECHAR</button>
+        <button type="button" id="btn-close-sheets-modal-footer" class="btn-term btn-term-sm">FECHAR</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Rolagem de dados -->
-  <div id="modal-dice-roller" class="modal-backdrop">
+  <div id="modal-dice-roller" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dice-modal-title">
     <div class="modal-window bracket-box modal-window-dice">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -791,7 +877,7 @@
             </svg>
           </div>
           <div>
-            <h3 id="dice-modal-title" style="margin: 0; color: var(--term-green); font-size: 1.05rem; letter-spacing: 0.5px;">MATRIX D6 ROLLER</h3>
+            <h3 id="dice-modal-title" style="margin: 0; color: var(--term-green); font-size: 1.05rem; letter-spacing: 0.5px;">Rolador D6</h3>
             <div id="dice-modal-subtext" style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-muted);"></div>
           </div>
         </div>
@@ -801,8 +887,16 @@
       </div>
 
       <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+        <div id="dice-campaign-bar" class="dice-campaign-bar" style="display: none;">
+          <span id="dice-campaign-context-text">Rolagem local</span>
+          <label id="label-gm-secret-roll" style="display: none; align-items: center; gap: 0.4rem; cursor: pointer; color: var(--term-amber);">
+            <input type="checkbox" id="cb-gm-secret-roll" />
+            <span>ROLAGEM SECRETA (SÓ MESTRE)</span>
+          </label>
+        </div>
+
         <!-- Configuração da rolagem -->
-        <div class="dice-pool-control-box bracket-box">
+        <div class="dice-pool-control-box">
           <div class="dice-pool-header-row">
             <span class="field-label" style="margin: 0;">RESERVA DE DADOS (D6)</span>
             <div class="dice-presets-chips">
@@ -860,7 +954,7 @@
           <!-- Mensagem de espera -->
           <div class="dice-standby-placeholder">
             <div class="standby-radar-ring" aria-hidden="true"></div>
-            <div class="standby-mono-text">// SISTEMA DE ROLAGEM MATRICIAL PRONTO //</div>
+            <div class="standby-mono-text">Pronto para rolar</div>
           </div>
         </div>
       </div>
@@ -876,22 +970,22 @@
             <circle cx="16" cy="8" r="1.3" fill="currentColor"/>
             <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
           </svg>
-          <span>EXECUTAR ROLAGEM NA MATRIZ</span>
+          <span>ROLAR DADOS</span>
         </button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Seletor de temas -->
-  <div id="modal-theme-selector" class="modal-backdrop">
+  <div id="modal-theme-selector" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="theme-modal-title">
     <div class="modal-window bracket-box modal-window-theme">
       <div class="modal-header">
         <div>
-          <h3 style="margin: 0; color: var(--term-green); font-size: 1.05rem;">
-            // CALIBRAGEM CROMÁTICA DO TERMINAL
+          <h3 id="theme-modal-title" style="margin: 0; color: var(--term-green); font-size: 1.05rem;">
+            Cores do Tema
           </h3>
           <div style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-muted);">
-            // SELEÇÃO DE ESQUEMA DE CORES CYBERDECK (PADRÃO: MATRIX GREEN)
+            Personalize a cor de destaque e a chuva Matrix (padrão: Verde)
           </div>
         </div>
         <button id="btn-close-theme-modal" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
@@ -899,15 +993,15 @@
 
       <div class="modal-body" style="display: flex; flex-direction: column; gap: 1.15rem;">
         <!-- Pré-visualização do tema -->
-        <div class="theme-preview-hud bracket-box">
-          <div class="theme-preview-label">// TELEMETRIA EM TEMPO REAL // PRÉVIA DOS ELEMENTOS</div>
+        <div class="theme-preview-hud">
+          <div class="theme-preview-label">PRÉ-VISUALIZAÇÃO</div>
           <div class="theme-preview-elements">
             <span class="sys-tag" style="color: var(--term-green); border-color: var(--term-green-border); background: var(--term-green-dim);">
-              ● SRA-2080 ONLINE
+              ● DESTAQUE ATIVO
             </span>
             <span class="led-indicator led-green"></span>
             <button type="button" class="btn-term btn-term-sm btn-term-primary" style="pointer-events: none;">
-              BOTÃO TÁTICO
+              BOTÃO PRINCIPAL
             </button>
             <span style="font-family: var(--font-mono); color: var(--term-green); font-weight: 700;">
               D6 [HITS: 4]
@@ -917,8 +1011,8 @@
 
         <!-- Temas predefinidos -->
         <div class="sheets-section-title">
-          <span>ESQUEMAS TÁTICOS PREDEFINIDOS</span>
-          <span class="sys-tag" style="color: var(--term-cyan);">7 PERFIS</span>
+          <span>TEMAS PREDEFINIDOS</span>
+          <span class="sys-tag" style="color: var(--term-cyan);">7 OPÇÕES</span>
         </div>
 
         <!-- Grade de temas -->
@@ -926,11 +1020,11 @@
 
         <!-- Cores personalizadas -->
         <div class="sheets-section-title">
-          <span>ESPECTRO LIVRE // COR PERSONALIZADA</span>
+          <span>COR PERSONALIZADA</span>
           <span class="sys-tag" style="color: var(--term-purple);">HEX / RGB</span>
         </div>
 
-        <div class="custom-color-box bracket-box">
+        <div class="custom-color-box">
           <div class="custom-color-inputs">
             <div class="color-picker-wrapper">
               <label for="input-theme-custom-picker" class="field-label" style="font-size: 0.65rem;">PALETA</label>
@@ -959,15 +1053,15 @@
   </div>
 
   <!-- Modal: Sobre e Licença -->
-  <div id="modal-about-license" class="modal-backdrop">
+  <div id="modal-about-license" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
     <div class="modal-window bracket-box modal-window-about">
       <div class="modal-header">
         <div>
-          <h3 style="margin: 0; color: var(--term-green); font-size: 1.05rem; letter-spacing: 0.5px;">
-            // SOBRE // AUTORIA &amp; TERMOS DE USO
+          <h3 id="about-modal-title" style="margin: 0; color: var(--term-green); font-size: 1.05rem; letter-spacing: 0.5px;">
+            Sobre, Autoria &amp; Termos de Uso
           </h3>
           <div style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-muted);">
-            // TERMINAL CLANDESTINO DE GERENCIAMENTO DE RUNNER (SHADOWRUN: ANARCHY)
+            Shadowrun: Anarchy — Gerenciador de Fichas
           </div>
         </div>
         <button type="button" id="btn-close-about-modal" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
@@ -976,78 +1070,78 @@
       <div class="modal-body" style="display: flex; flex-direction: column; gap: 1.15rem; max-height: 65vh; overflow-y: auto; padding-right: 0.35rem;">
         
         <!-- Cartão de Identificação do Desenvolvedor -->
-        <div class="about-hero-card bracket-box" style="padding: 1rem; background: rgba(0, 255, 102, 0.03); border: 1px solid var(--border-panel);">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem;">
+        <div class="about-hero-card">
+          <div class="about-hero-top">
             <div>
-              <div style="font-family: var(--font-header); font-size: 1.15rem; color: var(--text-bright); font-weight: 700;">
+              <div class="about-hero-author">
                 Desenvolvido por Pedro Moreira de Souza
               </div>
-              <div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--term-green); margin-top: 2px;">
+              <div class="about-hero-copy">
                 © 2026 Pedro Moreira de Souza. Direitos reservados aos respectivos titulares.
               </div>
             </div>
-            <span class="sys-tag" style="color: var(--term-green); border-color: var(--term-green-border);">v1.0.0 // SRA-2080</span>
+            <span id="about-app-version" class="sys-tag" style="color: var(--term-green); border-color: var(--term-green-border);">v1.0.0</span>
           </div>
-          <div style="font-family: var(--font-body); font-size: 0.82rem; color: var(--text-muted); margin-top: 0.75rem; line-height: 1.5;">
-            Aplicação independente desenvolvida para criação, preenchimento, gerenciamento e apoio a sessões de RPG no sistema Shadowrun: Anarchy. Disponível nas versões web e desktop para Windows.
+          <div class="about-hero-desc">
+            Aplicação independente desenvolvida para criação, preenchimento, gerenciamento e apoio a sessões de RPG no sistema Shadowrun: Anarchy, disponível nas versões web e desktop para Windows.
           </div>
         </div>
 
         <!-- Seletor de visualização (Resumo / Licença / Avisos de Terceiros) -->
-        <div class="about-tabs-nav" style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--border-panel); padding-bottom: 0.5rem;">
+        <div class="about-tabs-nav">
           <button type="button" id="tab-btn-about-summary" class="btn-term btn-term-sm active" style="flex: 1;">RESUMO DOS TERMOS</button>
-          <button type="button" id="tab-btn-about-license" class="btn-term btn-term-sm" style="flex: 1;">TERMOS COMPLETOS (LICENSE.MD)</button>
+          <button type="button" id="tab-btn-about-license" class="btn-term btn-term-sm" style="flex: 1;">LICENÇA (LICENSE.MD)</button>
           <button type="button" id="tab-btn-about-thirdparty" class="btn-term btn-term-sm" style="flex: 1;">AVISOS DE TERCEIROS</button>
         </div>
 
         <!-- Painel 1: Resumo dos Termos -->
-        <div id="about-pane-summary" class="about-pane active" style="display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.82rem; line-height: 1.55;">
+        <div id="about-pane-summary" class="about-pane about-pane-summary active">
           
           <div class="about-section-block">
-            <h4 style="color: var(--term-green); margin: 0 0 0.35rem 0; font-family: var(--font-mono); font-size: 0.88rem;">
-              [✓] PERMISSÕES DE USO PESSOAL
+            <h4 style="color: var(--term-green);">
+              [✓] PERMISSÕES DE USO PESSOAL E ESTUDO
             </h4>
-            <p style="margin: 0; color: var(--text-base);">
-              É permitido utilizar livremente o aplicativo para fins pessoais, recreativos e não comerciais, incluindo o preenchimento de fichas, gerenciamento de múltiplos runners e sessões de RPG com seus amigos. Os dados gerados (fichas em JSON e exportações em PDF) pertencem ao usuário.
+            <p>
+              É permitido usar gratuitamente o aplicativo para fins pessoais, recreativos e não comerciais (incluindo preenchimento, gerenciamento e exportação de fichas em sessões de RPG), bem como consultar e executar localmente o código-fonte para estudo. As fichas, anotações e arquivos (JSON e PDF) gerados pertencem integralmente ao usuário.
             </p>
           </div>
 
           <div class="about-section-block">
-            <h4 style="color: #ffaa00; margin: 0 0 0.35rem 0; font-family: var(--font-mono); font-size: 0.88rem;">
-              [!] MATERIAIS AUTORAIS ORIGINAIS E RESTRIÇÕES
+            <h4 style="color: var(--term-amber);">
+              [!] AUTORIA E RESTRIÇÕES
             </h4>
-            <p style="margin: 0; color: var(--text-base);">
-              O código-fonte original, o design de interface, a arquitetura e os scripts desenvolvidos por Pedro Moreira de Souza são protegidos pela legislação brasileira (Lei nº 9.609/1998 e Lei nº 9.610/1998). É vedada a venda, comercialização, sublicenciamento ou redistribuição pública não autorizada de cópias do projeto, bem como a remoção ou falsificação dos avisos de autoria e direitos autorais.
+            <p>
+              O código-fonte original, o design de interface, a arquitetura e os scripts desenvolvidos por Pedro Moreira de Souza são protegidos pela legislação brasileira (Lei nº 9.609/1998 e Lei nº 9.610/1998). Sem autorização expressa por escrito, é vedada a comercialização, venda, sublicenciamento ou redistribuição pública de executáveis ou pacotes modificados, bem como a remoção dos avisos de autoria e licenças.
             </p>
           </div>
 
           <div class="about-section-block">
-            <h4 style="color: var(--term-cyan); margin: 0 0 0.35rem 0; font-family: var(--font-mono); font-size: 0.88rem;">
-              [i] PROPRIEDADE INTELECTUAL DE TERCEIROS E MARCA SHADOWRUN
+            <h4 style="color: var(--term-cyan);">
+              [i] PROPRIEDADE INTELECTUAL DE TERCEIROS
             </h4>
-            <p style="margin: 0; color: var(--text-base);">
-              <em>Shadowrun</em> e <em>Shadowrun: Anarchy</em> são marcas registradas e de propriedade de <strong>The Topps Company, Inc.</strong> e <strong>Catalyst Game Labs</strong>. Este software é uma ferramenta independente feita por fãs, sem vínculo oficial, patrocínio ou endosso por parte das referidas detentoras. As fontes tipográficas incorporadas são regidas pela SIL Open Font License 1.1 e os componentes de desenvolvimento do Electron pela Licença MIT.
+            <p>
+              <em>Shadowrun</em> e <em>Shadowrun: Anarchy</em> são marcas registradas de <strong>The Topps Company, Inc.</strong> e <strong>Catalyst Game Labs</strong>. Este software é uma ferramenta independente feita por fã, sem vínculo oficial ou endosso. As fontes tipográficas incorporadas são regidas pela SIL Open Font License 1.1 e os componentes do Electron pela Licença MIT.
             </p>
           </div>
 
           <div class="about-section-block">
-            <h4 style="color: var(--text-muted); margin: 0 0 0.35rem 0; font-family: var(--font-mono); font-size: 0.88rem;">
+            <h4 style="color: var(--text-muted);">
               [-] ISENÇÃO DE GARANTIAS
             </h4>
-            <p style="margin: 0; color: var(--text-muted); font-size: 0.78rem;">
-              O software é fornecido no estado em que se encontra ("as is"). Na extensão máxima permitida pela legislação brasileira, o autor não responde por eventuais perdas de dados ou danos decorrentes do uso. Utilize os recursos de exportação e backup periódico recomendados.
+            <p style="color: var(--text-muted); font-size: 0.78rem;">
+              O software é fornecido no estado em que se encontra ("as is"). Na extensão máxima permitida pela legislação brasileira, o autor não se responsabiliza por eventuais perdas de dados ou danos decorrentes do uso. Utilize os recursos de exportação e backup regularmente.
             </p>
           </div>
         </div>
 
         <!-- Painel 2: Texto Completo da Licença (LICENSE.md) -->
         <div id="about-pane-license" class="about-pane" style="display: none;">
-          <div class="about-raw-text bracket-box" style="padding: 0.85rem; background: rgba(0,0,0,0.6); border: 1px solid var(--border-panel); font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6; color: var(--text-base); max-height: 380px; overflow-y: auto; white-space: pre-wrap;" id="about-license-content">Carregando termos da licença...</div>
+          <div class="about-raw-text" id="about-license-content">Carregando termos da licença...</div>
         </div>
 
         <!-- Painel 3: Avisos de Terceiros (THIRD-PARTY-NOTICES.md) -->
         <div id="about-pane-thirdparty" class="about-pane" style="display: none;">
-          <div class="about-raw-text bracket-box" style="padding: 0.85rem; background: rgba(0,0,0,0.6); border: 1px solid var(--border-panel); font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.6; color: var(--text-base); max-height: 380px; overflow-y: auto; white-space: pre-wrap;" id="about-thirdparty-content">Carregando avisos de terceiros...</div>
+          <div class="about-raw-text" id="about-thirdparty-content">Carregando avisos de terceiros...</div>
         </div>
 
       </div>
@@ -1069,11 +1163,11 @@
   </div>
 
   <!-- Modal: Seletor de Armaduras Oficiais (Pág. 68) -->
-  <div id="modal-armor-selector" class="modal-backdrop">
+  <div id="modal-armor-selector" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="armor-modal-title">
     <div class="modal-window bracket-box modal-window-armor">
       <div class="modal-header">
-        <h3 style="margin: 0; color: var(--term-amber); font-size: 1.05rem;">
-          // SELEÇÃO DE ARMADURA
+        <h3 id="armor-modal-title" style="margin: 0; color: var(--term-amber); font-size: 1.05rem;">
+          Seleção de Armadura
         </h3>
         <button id="btn-close-armor-modal" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
       </div>
@@ -1101,11 +1195,142 @@
     </div>
   </div>
 
+  <!-- Modal: Diálogo do Sistema (substitui prompt/confirm nativos) -->
+  <div id="modal-system-dialog" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="system-dialog-title">
+    <div class="modal-window bracket-box modal-window-dialog">
+      <div class="modal-header">
+        <h3 id="system-dialog-title" style="margin: 0; color: var(--term-green); font-size: 1rem;">Confirmar ação</h3>
+        <button type="button" id="btn-close-system-dialog" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+        <div id="system-dialog-message" class="dialog-message-text"></div>
+        <div id="system-dialog-input-wrap" style="display: none;">
+          <input type="text" id="system-dialog-input" class="field-input" autocomplete="off" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-system-dialog-cancel" class="btn-term btn-term-sm">CANCELAR</button>
+        <button type="button" id="btn-system-dialog-confirm" class="btn-term btn-term-sm btn-term-primary">CONFIRMAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Conta do Usuário (Login / Cadastro / Perfil) -->
+  <div id="modal-auth" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-window bracket-box modal-window-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="auth-modal-title" style="margin: 0; color: var(--term-green); font-size: 1.05rem;">Conta &amp; Sincronização</h3>
+          <div style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-muted);">
+            Salve suas fichas na nuvem e acesse campanhas
+          </div>
+        </div>
+        <button type="button" id="btn-close-auth-modal" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.9rem;">
+        <div id="auth-logged-out-view" style="display: flex; flex-direction: column; gap: 0.85rem;">
+          <div class="auth-tabs-nav">
+            <button type="button" id="tab-btn-auth-login" class="btn-term btn-term-sm active" style="flex: 1;">ENTRAR</button>
+            <button type="button" id="tab-btn-auth-signup" class="btn-term btn-term-sm" style="flex: 1;">CRIAR CONTA</button>
+            <button type="button" id="tab-btn-auth-reset" class="btn-term btn-term-sm" style="flex: 1;">SENHA</button>
+          </div>
+
+          <div id="auth-field-name-wrap" class="field-block" style="margin: 0; display: none;">
+            <div class="field-label">APELIDO / NOME DO JOGADOR</div>
+            <input type="text" id="auth-input-name" class="field-input" placeholder="Como seu nome aparecerá na campanha" maxlength="60" autocomplete="nickname" />
+          </div>
+
+          <div class="field-block" style="margin: 0;">
+            <div class="field-label">E-MAIL</div>
+            <input type="email" id="auth-input-email" class="field-input" placeholder="voce@exemplo.com" autocomplete="email" />
+          </div>
+
+          <div id="auth-field-password-wrap" class="field-block" style="margin: 0;">
+            <div class="field-label">SENHA</div>
+            <input type="password" id="auth-input-password" class="field-input" placeholder="Mínimo 6 caracteres" autocomplete="current-password" />
+          </div>
+
+          <div id="auth-feedback-box" class="auth-feedback-box" style="display: none;"></div>
+
+          <button type="button" id="btn-auth-submit" class="btn-term btn-term-primary" style="width: 100%; height: 40px;">
+            ENTRAR NA CONTA
+          </button>
+        </div>
+
+        <div id="auth-logged-in-view" style="display: none; flex-direction: column; gap: 0.85rem;">
+          <div class="about-hero-card">
+            <div style="font-family: var(--font-tech); font-size: 0.68rem; color: var(--term-green); letter-spacing: 0.1em;">CONTA CONECTADA</div>
+            <div id="auth-account-email" style="font-family: var(--font-mono); font-size: 0.86rem; color: var(--text-bright); margin-top: 0.25rem;">---</div>
+          </div>
+
+          <div class="field-block" style="margin: 0;">
+            <div class="field-label">NOME DE EXIBIÇÃO NA CAMPANHA</div>
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="auth-profile-name-input" class="field-input" maxlength="60" />
+              <button type="button" id="btn-auth-save-name" class="btn-term btn-term-sm btn-term-primary">SALVAR</button>
+            </div>
+          </div>
+
+          <div id="auth-migrate-box" class="about-hero-card" style="display: none; border-color: var(--term-amber); background: rgba(255, 176, 0, 0.08);">
+            <div style="font-family: var(--font-tech); font-size: 0.72rem; color: var(--term-amber); font-weight: 700;">FICHAS LOCAIS DETECTADAS</div>
+            <div id="auth-migrate-text" style="font-size: 0.8rem; color: var(--text-main); margin: 0.3rem 0 0.6rem;"></div>
+            <button type="button" id="btn-auth-migrate-local" class="btn-term btn-term-sm btn-term-primary">IMPORTAR PARA A NUVEM</button>
+          </div>
+
+          <button type="button" id="btn-auth-signout" class="btn-term btn-term-danger" style="width: 100%;">
+            SAIR DA CONTA
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-close-auth-modal-footer" class="btn-term btn-term-sm">FECHAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Convite de Campanha -->
+  <div id="modal-campaign-invite" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="invite-modal-title">
+    <div class="modal-window bracket-box modal-window-dialog" style="max-width: 500px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="invite-modal-title" style="margin: 0; color: var(--term-green); font-size: 1.05rem;">Convite de Campanha</h3>
+          <div style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-muted);" id="invite-code-subtitle">---</div>
+        </div>
+        <button type="button" id="btn-close-invite-modal" class="btn-term btn-term-sm" style="border: none;" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.9rem;">
+        <div class="about-hero-card">
+          <div id="invite-campaign-name" style="font-family: var(--font-heading); font-size: 1.2rem; font-weight: 700; color: var(--text-bright);">---</div>
+          <div id="invite-campaign-gm" style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--term-green); margin-top: 0.2rem;">Mestre: ---</div>
+          <div id="invite-campaign-desc" style="font-size: 0.84rem; color: var(--text-main); margin-top: 0.45rem;"></div>
+        </div>
+
+        <div class="field-block" style="margin: 0;">
+          <div class="field-label">ESCOLHA QUAL FICHA VINCULAR A ESTA MESA</div>
+          <select id="select-invite-character" class="field-input"></select>
+        </div>
+
+        <p style="margin: 0; font-size: 0.76rem; color: var(--text-muted); font-family: var(--font-mono);">
+          Privacidade: apenas você e o Mestre poderão visualizar e editar a sua ficha nesta campanha.
+        </p>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+        <button type="button" id="btn-invite-cancel" class="btn-term btn-term-sm">CANCELAR</button>
+        <button type="button" id="btn-invite-confirm" class="btn-term btn-term-sm btn-term-primary">ENTRAR NA CAMPANHA</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Container de notificações toast -->
   <div id="toast-container"></div>
 
   <!-- Script principal -->
-  <script src="./js/bundle.js?v=43"></script>
+  <script src="./js/vendor/supabase.js?v=45"></script>
+  <script src="./js/bundle.js?v=45"></script>
 </body>
 
 </html>

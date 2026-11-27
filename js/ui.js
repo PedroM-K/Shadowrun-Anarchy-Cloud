@@ -2,6 +2,8 @@
 
 import { store } from "./state.js";
 import {
+  APP_VERSION,
+  APP_WEB_URL,
   METATYPES,
   GAME_LEVELS,
   ATTRIBUTES,
@@ -13,9 +15,11 @@ import {
   OFFICIAL_SRA_WEAPONS,
   THEME_PRESETS,
   DEFAULT_THEME_ID,
-  hexToRgb
+  hexToRgb,
+  isValidUuid
 } from "./constants.js";
 import {
+  calculateDerivedStats,
   hasSkillSpecialization,
   isSkillSpecActive,
   calculateSkillDicePool,
@@ -25,6 +29,21 @@ import {
   calculateVehicleRepairPool
 } from "./rules.js";
 import { rollD6Pool, rollDie, recalculateRollStats, rerollFailedDice } from "./dice.js";
+import {
+  getCloudAuthState,
+  performServerDiceRoll,
+  rerollServerDiceWithEdge
+} from "./cloud.js";
+import {
+  isCloudSessionActive,
+  getUnmigratedGuestCharacters
+} from "./storage.js";
+import {
+  getCampaignStateSnapshot,
+  getActiveCampaignForRoll,
+  prependCampaignRoll,
+  buildCampaignInviteLink
+} from "./campaigns.js";
 
 function escapeHtml(str) {
   if (typeof str !== "string") return str ?? "";
@@ -152,18 +171,176 @@ export function playTacticalSound(type) {
   }
 }
 
+// Controle de foco e acessibilidade para janelas modais
+const modalPreviousFocus = new WeakMap();
+let modalFocusTrapBound = false;
+
+function getFocusableInModal(modalEl) {
+  if (!modalEl) return [];
+  const selector = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(modalEl.querySelectorAll(selector)).filter(el => {
+    const style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden" && el.getClientRects().length > 0;
+  });
+}
+
+function ensureModalFocusTrap() {
+  if (modalFocusTrapBound) return;
+  modalFocusTrapBound = true;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const activeModals = Array.from(document.querySelectorAll(".modal-backdrop.active"));
+    if (activeModals.length === 0) return;
+    const topModal = activeModals[activeModals.length - 1];
+    const focusables = getFocusableInModal(topModal);
+    if (focusables.length === 0) return;
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+}
+
+export function openModalWithFocus(modalEl, initialFocusSelector = null) {
+  if (!modalEl) return;
+  ensureModalFocusTrap();
+  if (document.activeElement && document.activeElement instanceof HTMLElement && !modalEl.contains(document.activeElement)) {
+    modalPreviousFocus.set(modalEl, document.activeElement);
+  }
+  modalEl.classList.add("active");
+  setTimeout(() => {
+    if (!modalEl.classList.contains("active")) return;
+    const explicitTarget = initialFocusSelector ? modalEl.querySelector(initialFocusSelector) : null;
+    const target = explicitTarget || getFocusableInModal(modalEl)[0];
+    target?.focus();
+  }, 20);
+}
+
+export function closeModalWithFocus(modalEl) {
+  if (!modalEl) return;
+  modalEl.classList.remove("active");
+  const prev = modalPreviousFocus.get(modalEl);
+  modalPreviousFocus.delete(modalEl);
+  if (prev && typeof prev.focus === "function" && document.contains(prev)) {
+    prev.focus();
+  }
+}
+
+let activeDialogResolver = null;
+let dialogListenersBound = false;
+
+function resolveActiveDialog(value) {
+  const modal = document.getElementById("modal-system-dialog");
+  const resolver = activeDialogResolver;
+  activeDialogResolver = null;
+  if (modal) closeModalWithFocus(modal);
+  if (typeof resolver === "function") resolver(value);
+}
+
+export function cancelActiveSystemDialog() {
+  const modal = document.getElementById("modal-system-dialog");
+  if (!modal?.classList.contains("active")) return false;
+  const mode = modal.getAttribute("data-mode") || "confirm";
+  resolveActiveDialog(mode === "prompt" ? null : false);
+  return true;
+}
+
+export function openDialogModal(options = {}) {
+  const {
+    mode = "confirm",
+    title = "Confirmar ação",
+    message = "",
+    defaultValue = "",
+    placeholder = "",
+    confirmLabel = "CONFIRMAR",
+    cancelLabel = "CANCELAR",
+    danger = false
+  } = options;
+
+  const modal = document.getElementById("modal-system-dialog");
+  if (!modal) {
+    if (mode === "prompt") return Promise.resolve(window.prompt(message, defaultValue));
+    return Promise.resolve(window.confirm(message));
+  }
+
+  if (activeDialogResolver) {
+    resolveActiveDialog(mode === "prompt" ? null : false);
+  }
+
+  const titleEl = document.getElementById("system-dialog-title");
+  const msgEl = document.getElementById("system-dialog-message");
+  const inputWrap = document.getElementById("system-dialog-input-wrap");
+  const inputEl = document.getElementById("system-dialog-input");
+  const confirmBtn = document.getElementById("btn-system-dialog-confirm");
+  const cancelBtn = document.getElementById("btn-system-dialog-cancel");
+  const closeBtn = document.getElementById("btn-close-system-dialog");
+
+  modal.setAttribute("data-mode", mode);
+  if (titleEl) titleEl.textContent = title;
+  if (msgEl) msgEl.textContent = message;
+  if (inputWrap) inputWrap.style.display = mode === "prompt" ? "block" : "none";
+  if (inputEl) {
+    inputEl.value = defaultValue;
+    inputEl.placeholder = placeholder;
+  }
+  if (confirmBtn) {
+    confirmBtn.textContent = confirmLabel;
+    confirmBtn.classList.toggle("btn-term-danger", Boolean(danger));
+    confirmBtn.classList.toggle("btn-term-primary", !danger);
+  }
+  if (cancelBtn) cancelBtn.textContent = cancelLabel;
+
+  if (!dialogListenersBound) {
+    dialogListenersBound = true;
+    confirmBtn?.addEventListener("click", () => {
+      const currentMode = modal.getAttribute("data-mode") || "confirm";
+      if (currentMode === "prompt") {
+        resolveActiveDialog(inputEl ? inputEl.value : "");
+      } else {
+        resolveActiveDialog(true);
+      }
+    });
+    cancelBtn?.addEventListener("click", () => cancelActiveSystemDialog());
+    closeBtn?.addEventListener("click", () => cancelActiveSystemDialog());
+    inputEl?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        confirmBtn?.click();
+      }
+    });
+  }
+
+  return new Promise((resolve) => {
+    activeDialogResolver = resolve;
+    openModalWithFocus(
+      modal,
+      mode === "prompt" ? "#system-dialog-input" : "#btn-system-dialog-confirm"
+    );
+    if (mode === "prompt" && inputEl) {
+      setTimeout(() => inputEl.select(), 25);
+    }
+  });
+}
+
 // Controle do modal de rolagem de dados
 let currentActiveRoll = null;
 let isDiceRolling = false;
 let diceListenersInitialized = false;
 let modalRawPool = 6;
 let modalSpecContext = { hasSpec: false, specName: "", baseSubtext: "" };
+let modalRollContext = { title: "ROLADOR D6" };
 
 function formatDiceModalSubtext(baseSubtext, hasSpec, specName, useSpec) {
   if (!hasSpec) return baseSubtext;
   const specLabel = specName || "Especialização";
-  const specStatus = useSpec ? `ESP: ${specLabel} (+2D)` : `ESP: ${specLabel} (DESATIVADA)`;
-  return baseSubtext ? `${baseSubtext} // ${specStatus}` : `// ${specStatus}`;
+  const specStatus = useSpec ? `Especialização: ${specLabel} (+2D)` : `Especialização: ${specLabel} (desativada)`;
+  return baseSubtext ? `${baseSubtext} · ${specStatus}` : specStatus;
 }
 
 function buildDieCardHtml(die, index, isRolling = false) {
@@ -226,9 +403,9 @@ function renderFullDiceResults(container, roll) {
   diceGridHtml += `</div>`;
 
   let actionsHtml = "";
-  if (nonHits > 0) {
+  if (nonHits > 0 && (!roll.isServerVerified || !roll.isEdgeReroll)) {
     actionsHtml = `
-      <div class="dice-actions-bottom" style="margin-top: 0.85rem; display: flex; justify-content: center; align-items: center; gap: 0.65rem;">
+      <div class="dice-actions-bottom" style="margin-top: 0.85rem; display: flex; justify-content: center; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
         <button type="button" id="btn-dice-reroll-failures" class="btn-term btn-term-sm" style="color: var(--term-amber); border-color: var(--term-amber-border); font-weight: 700; padding: 0.45rem 1.15rem; font-size: 0.8rem; background: rgba(255, 176, 0, 0.08);" title="Gasta 1 Ponto de Trunfo para re-rolar dados que não atingiram sucesso">
           RE-ROLAR ${nonHits} ${nonHits === 1 ? "FALHA" : "FALHAS"} COM TRUNFO
         </button>
@@ -236,11 +413,19 @@ function renderFullDiceResults(container, roll) {
     `;
   }
 
-  container.innerHTML = diceGridHtml + actionsHtml;
+  const verifiedFooter = roll.isServerVerified
+    ? `<div style="margin-top: 0.65rem; text-align: center; font-family: var(--font-mono); font-size: 0.68rem; color: var(--term-green);">✓ RESULTADO GERADO E REGISTRADO NO SERVIDOR${roll.isGmSecret ? " (ROLAGEM SECRETA DO MESTRE)" : ""}</div>`
+    : `<div style="margin-top: 0.65rem; text-align: center; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted);">Modo local (clique em um dado para re-rolar manualmente)</div>`;
+
+  container.innerHTML = diceGridHtml + actionsHtml + verifiedFooter;
 }
 
 function rerollSingleDie(index) {
   if (isDiceRolling || !currentActiveRoll || !currentActiveRoll.dice[index]) return;
+  if (currentActiveRoll.isServerVerified) {
+    showToast("Rolagem registrada no servidor. Use o botão de Trunfo para re-rolar falhas.", "info");
+    return;
+  }
 
   const card = document.querySelector(`.die-tactical-card[data-index="${index}"]`);
   if (!card) return;
@@ -359,7 +544,7 @@ export function initDiceModalListeners() {
 
   // Eventos na área de resultados (clique para re-rolar dado ou botão de Trunfo)
   const resultsContainer = document.getElementById("dice-modal-results");
-  resultsContainer?.addEventListener("click", (e) => {
+  resultsContainer?.addEventListener("click", async (e) => {
     // Re-rola falhas usando Trunfo
     const btnRerollFailures = e.target.closest("#btn-dice-reroll-failures");
     if (btnRerollFailures) {
@@ -370,6 +555,38 @@ export function initDiceModalListeners() {
           showToast("Sem Trunfo disponível no momento!", "error");
           return;
         }
+      }
+
+      const auth = getCloudAuthState();
+      if (currentActiveRoll.isServerVerified && currentActiveRoll.id && auth.isAuthenticated) {
+        try {
+          isDiceRolling = true;
+          btnRerollFailures.disabled = true;
+          btnRerollFailures.textContent = "RE-ROLANDO NO SERVIDOR...";
+          const rerolled = await rerollServerDiceWithEdge(currentActiveRoll.id);
+          if (rerolled) {
+            if (char && char.condition) {
+              store.update(c => {
+                c.condition.edgeCurrent = Math.max(0, (c.condition.edgeCurrent || 0) - 1);
+              });
+              showToast("1 Ponto de Trunfo gasto (re-rolagem registrada no servidor)!", "info");
+            }
+            currentActiveRoll = rerolled;
+            if (rerolled.campaignId) prependCampaignRoll(rerolled);
+            isDiceRolling = false;
+            playTacticalSound(rerolled.hits > 0 ? "hit" : "lock");
+            renderFullDiceResults(resultsContainer, currentActiveRoll);
+            return;
+          }
+        } catch (err) {
+          isDiceRolling = false;
+          showToast(`Erro na re-rolagem do servidor: ${err.message}`, "error");
+          renderFullDiceResults(resultsContainer, currentActiveRoll);
+          return;
+        }
+      }
+
+      if (char && char.condition) {
         store.update(c => {
           c.condition.edgeCurrent = Math.max(0, (c.condition.edgeCurrent || 0) - 1);
         });
@@ -407,7 +624,7 @@ export function initDiceModalListeners() {
 // Abre o modal de rolagem de dados
 export function openDiceModal(options = {}) {
   const {
-    title = "MATRIX D6 ROLLER",
+    title = "ROLADOR D6",
     pool = 6,
     rawPool = pool,
     attributeName = "",
@@ -430,14 +647,39 @@ export function openDiceModal(options = {}) {
   const specTextEl = document.getElementById("text-skill-spec");
 
   modalRawPool = Number.isFinite(rawPool) ? rawPool : pool;
+  modalRollContext = { title: title || "ROLADOR D6" };
   const baseSubtext = (attributeName || skillName)
-    ? `// ORIGEM: ${skillName || ""} ${attributeName ? `[${attributeName}]` : ""}`.trim()
+    ? `Origem: ${skillName || ""} ${attributeName ? `[${attributeName}]` : ""}`.trim()
     : "";
   modalSpecContext = {
     hasSpec: Boolean(hasSpec),
     specName: specName || "",
     baseSubtext
   };
+
+  const auth = getCloudAuthState();
+  const activeCamp = auth.isAuthenticated ? getActiveCampaignForRoll(store.get()?.id) : null;
+  const campBar = document.getElementById("dice-campaign-bar");
+  const campText = document.getElementById("dice-campaign-context-text");
+  const secretWrap = document.getElementById("label-gm-secret-roll");
+  const secretCb = document.getElementById("cb-gm-secret-roll");
+  if (secretCb) secretCb.checked = false;
+  if (campBar && campText) {
+    campBar.style.display = "flex";
+    if (activeCamp) {
+      campText.textContent = `MESA ATIVA: ${activeCamp.name.toUpperCase()} · Rolagem ao vivo no servidor`;
+      campText.style.color = "var(--term-green)";
+    } else if (auth.isAuthenticated) {
+      campText.textContent = "CONTA CONECTADA · Rolagem autenticada no servidor";
+      campText.style.color = "var(--term-cyan)";
+    } else {
+      campText.textContent = "MODO OFFLINE · Entre na conta para enviar rolagens ao Mestre";
+      campText.style.color = "var(--text-muted)";
+    }
+  }
+  if (secretWrap) {
+    secretWrap.style.display = (activeCamp && activeCamp.my_role === "gm") ? "inline-flex" : "none";
+  }
 
   if (modalTitle) modalTitle.textContent = title;
   if (poolInput) poolInput.value = Math.max(1, Math.min(50, pool));
@@ -474,22 +716,22 @@ export function openDiceModal(options = {}) {
     resultsContainer.innerHTML = `
       <div class="dice-standby-placeholder">
         <div class="standby-radar-ring" aria-hidden="true"></div>
-        <div class="standby-mono-text">// SISTEMA DE ROLAGEM MATRICIAL PRONTO //</div>
+        <div class="standby-mono-text">Pronto para rolar</div>
       </div>
     `;
   }
 
-  modal.classList.add("active");
+  openModalWithFocus(modal, "#btn-modal-roll-action");
   playTacticalSound("tick");
 }
 
 export function closeDiceModal() {
   const modal = document.getElementById("modal-dice-roller");
-  if (modal) modal.classList.remove("active");
+  if (modal) closeModalWithFocus(modal);
 }
 
-// Executa a rolagem com animação dos dados
-export function executeModalRoll() {
+// Executa a rolagem com animação dos dados (autoritativa no servidor quando conectado)
+export async function executeModalRoll() {
   if (isDiceRolling) return;
 
   const poolInput = document.getElementById("dice-pool-input");
@@ -504,6 +746,8 @@ export function executeModalRoll() {
   const useAnarchyDie = anarchyDieCb?.checked ?? true;
   const edgePreRollCb = document.getElementById("cb-edge-preroll");
   const useEdgePreRoll = edgePreRollCb?.checked ?? false;
+  const skillSpecCb = document.getElementById("cb-skill-spec");
+  const isSpecUsed = Boolean(modalSpecContext.hasSpec && skillSpecCb?.checked);
 
   // Rolar com Trunfo (+1 dado e acertos em 4, 5 e 6)
   if (useEdgePreRoll) {
@@ -524,23 +768,18 @@ export function executeModalRoll() {
 
   isDiceRolling = true;
 
-  // Desabilita o botão durante a rolagem
   if (rollActionBtn) {
     rollActionBtn.disabled = true;
     rollActionBtn.innerHTML = `
       <span class="led-indicator led-green" style="margin-right: 6px;"></span>
-      <span>PROCESSANDO TELEMETRIA...</span>
+      <span>ROLANDO DADOS...</span>
     `;
   }
 
-  // Calcula o resultado final da rolagem
-  const finalRoll = rollD6Pool(pool, { useRuleOfSix: false, useAnarchyDie, useEdgePreRoll });
-  currentActiveRoll = finalRoll;
-
-  // Exibe dados na tela durante a rolagem
+  const placeholderCount = pool + (useAnarchyDie ? 1 : 0) + (useEdgePreRoll ? 1 : 0);
   let rollingHtml = `<div class="dice-results-grid" id="dice-grid-interactive">`;
-  for (let i = 0; i < finalRoll.dice.length; i++) {
-    const isAnarchy = finalRoll.dice[i] ? finalRoll.dice[i].isAnarchyDie : false;
+  for (let i = 0; i < placeholderCount; i++) {
+    const isAnarchy = useAnarchyDie && i === 0;
     const tempDie = { value: Math.floor(Math.random() * 6) + 1, isAnarchyDie: isAnarchy };
     rollingHtml += buildDieCardHtml(tempDie, i, true);
   }
@@ -549,96 +788,125 @@ export function executeModalRoll() {
 
   playTacticalSound("tick");
 
-  // Animação dos números mudando
-  let scrambleCount = 0;
-  const scrambleInterval = setInterval(() => {
-    scrambleCount++;
-    const cards = document.querySelectorAll(".die-tactical-card.rolling");
-    cards.forEach(card => {
-      const valEl = card.querySelector(".die-card-value");
-      if (valEl) valEl.textContent = Math.floor(Math.random() * 6) + 1;
-    });
-    playTacticalSound("tick");
+  const auth = getCloudAuthState();
+  const activeChar = store.get();
+  const activeCamp = auth.isAuthenticated ? getActiveCampaignForRoll(activeChar?.id) : null;
+  const isGmSecret = Boolean(document.getElementById("cb-gm-secret-roll")?.checked && activeCamp?.my_role === "gm");
 
-    if (scrambleCount >= 7) {
-      clearInterval(scrambleInterval);
+  const serverPromise = auth.isAuthenticated
+    ? performServerDiceRoll({
+        poolSize: pool,
+        rollTitle: modalRollContext.title || "Rolagem D6",
+        characterId: isValidUuid(activeChar?.id) ? activeChar.id : null,
+        campaignId: activeCamp?.campaign_id || null,
+        specName: modalSpecContext.specName || "",
+        specUsed: isSpecUsed,
+        useAnarchyDie,
+        useEdgePreRoll,
+        isGmSecret
+      }).catch((err) => {
+        console.warn("[Dice] Server roll fallback to local:", err?.message || err);
+        showToast("Sem resposta do servidor — rolagem calculada localmente.", "info");
+        return null;
+      })
+    : Promise.resolve(null);
 
-      // Revela os valores finais dado a dado
-      const cards = document.querySelectorAll(".die-tactical-card");
-      let settleIndex = 0;
+  const scramblePromise = new Promise((resolve) => {
+    let scrambleCount = 0;
+    const scrambleInterval = setInterval(() => {
+      scrambleCount++;
+      const cards = document.querySelectorAll(".die-tactical-card.rolling");
+      cards.forEach(card => {
+        const valEl = card.querySelector(".die-card-value");
+        if (valEl) valEl.textContent = Math.floor(Math.random() * 6) + 1;
+      });
+      playTacticalSound("tick");
+      if (scrambleCount >= 7) {
+        clearInterval(scrambleInterval);
+        resolve();
+      }
+    }, 35);
+  });
 
-      const settleNextDie = () => {
-        if (settleIndex < finalRoll.dice.length) {
-          const die = finalRoll.dice[settleIndex];
-          const card = cards[settleIndex];
+  const [serverRoll] = await Promise.all([serverPromise, scramblePromise]);
+  const finalRoll = serverRoll || rollD6Pool(pool, { useRuleOfSix: false, useAnarchyDie, useEdgePreRoll });
+  currentActiveRoll = finalRoll;
+  if (serverRoll?.campaignId) {
+    prependCampaignRoll(serverRoll);
+  }
 
-          if (card) {
-            card.classList.remove("rolling");
-            card.classList.add("settled");
-            if (die.isAnarchyDie) {
-              card.classList.add("anarchy-die");
-              if (die.value === 1) card.classList.add("one");
-              else if (die.isHit) card.classList.add("hit");
-              else card.classList.add("neutral");
-            } else {
-              if (die.isHit) {
-                card.classList.add("hit");
-                if (die.value === 6) card.classList.add("critical-hit");
-              } else {
-                card.classList.add("neutral");
-              }
-            }
-            if (die.exploded) card.classList.add("exploded");
+  // Revela os valores finais dado a dado
+  const cards = document.querySelectorAll(".die-tactical-card");
+  let settleIndex = 0;
 
-            const valEl = card.querySelector(".die-card-value");
-            if (valEl) valEl.textContent = die.value;
+  const settleNextDie = () => {
+    if (settleIndex < finalRoll.dice.length) {
+      const die = finalRoll.dice[settleIndex];
+      const card = cards[settleIndex];
 
-            const footerEl = card.querySelector(".die-card-footer");
-            if (footerEl) {
-              if (die.isAnarchyDie) {
-                footerEl.textContent = die.value === 1 ? "⚠ FALHA" : (die.value >= 5 ? "BRECHA" : "—");
-              } else {
-                footerEl.textContent = die.isHit ? (die.value === 6 ? "CRIT" : "HIT") : "—";
-              }
-            }
-          }
-
-          settleIndex++;
-          if (settleIndex % 2 === 0) playTacticalSound("tick");
-          setTimeout(settleNextDie, 18);
+      if (card) {
+        card.classList.remove("rolling");
+        card.classList.add("settled");
+        if (die.isAnarchyDie) {
+          card.classList.add("anarchy-die");
+          if (die.value === 1) card.classList.add("one");
+          else if (die.isHit) card.classList.add("hit");
+          else card.classList.add("neutral");
         } else {
-          // Rolagem concluída: exibe o resultado final
-          isDiceRolling = false;
-
-          if (rollActionBtn) {
-            rollActionBtn.disabled = false;
-            rollActionBtn.innerHTML = `
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="3" width="18" height="18" rx="2"/>
-                <circle cx="8" cy="8" r="1.3" fill="currentColor"/>
-                <circle cx="16" cy="8" r="1.3" fill="currentColor"/>
-                <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
-              </svg>
-              <span>EXECUTAR ROLAGEM NA MATRIZ</span>
-            `;
-          }
-
-          renderFullDiceResults(resultsContainer, finalRoll);
-
-          // Toca som final
-          if (finalRoll.isAnarchyGlitch || finalRoll.glitchStatus === "glitch") {
-            playTacticalSound("glitch");
-          } else if (finalRoll.hits > 0) {
-            playTacticalSound("hit");
+          if (die.isHit) {
+            card.classList.add("hit");
+            if (die.value === 6) card.classList.add("critical-hit");
           } else {
-            playTacticalSound("lock");
+            card.classList.add("neutral");
           }
         }
-      };
+        if (die.exploded || die.rerolled) card.classList.add("exploded");
 
-      settleNextDie();
+        const valEl = card.querySelector(".die-card-value");
+        if (valEl) valEl.textContent = die.value;
+
+        const footerEl = card.querySelector(".die-card-footer");
+        if (footerEl) {
+          if (die.isAnarchyDie) {
+            footerEl.textContent = die.value === 1 ? "⚠ FALHA" : (die.value >= 5 ? "BRECHA" : "—");
+          } else {
+            footerEl.textContent = die.isHit ? (die.value === 6 ? "CRIT" : "HIT") : "—";
+          }
+        }
+      }
+
+      settleIndex++;
+      if (settleIndex % 2 === 0) playTacticalSound("tick");
+      setTimeout(settleNextDie, 18);
+    } else {
+      isDiceRolling = false;
+
+      if (rollActionBtn) {
+        rollActionBtn.disabled = false;
+        rollActionBtn.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <circle cx="8" cy="8" r="1.3" fill="currentColor"/>
+            <circle cx="16" cy="8" r="1.3" fill="currentColor"/>
+            <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
+          </svg>
+          <span>ROLAR DADOS</span>
+        `;
+      }
+
+      renderFullDiceResults(resultsContainer, finalRoll);
+
+      if (finalRoll.isAnarchyGlitch || finalRoll.glitchStatus === "glitch") {
+        playTacticalSound("glitch");
+      } else if (finalRoll.hits > 0) {
+        playTacticalSound("hit");
+      } else {
+        playTacticalSound("lock");
+      }
     }
-  }, 35);
+  };
+
+  settleNextDie();
 }
 
 // Renderiza a lista de personagens no modal
@@ -666,14 +934,14 @@ export function renderSheetsModal(roster = [], activeId = "") {
     const updateTime = activeChar.updatedAt ? new Date(activeChar.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "--:--";
 
     activeSummary.innerHTML = `
-      <div class="active-sheet-banner bracket-box">
+      <div class="active-sheet-banner">
         <div class="active-sheet-header">
           <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <span class="sys-tag" style="color: var(--term-green); border-color: var(--term-green-border); background: var(--term-green-dim);">● FICHA ATIVA NO TERMINAL</span>
+            <span class="sys-tag" style="color: var(--term-green); border-color: var(--term-green-border); background: var(--term-green-dim);">● FICHA ATIVA</span>
             <strong style="color: var(--term-green); font-size: 1.15rem; font-family: var(--font-heading); letter-spacing: 1px;">${escapeHtml(alias.toUpperCase())}</strong>
           </div>
           <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">[▣] SALVAR AGORA</button>
+            <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">SALVAR AGORA</button>
           </div>
         </div>
         <div class="active-sheet-stats">
@@ -688,7 +956,7 @@ export function renderSheetsModal(roster = [], activeId = "") {
   }
 
   if (roster.length === 0) {
-    modalList.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-family: var(--font-mono); padding: 1.5rem;">// NENHUMA FICHA ENCONTRADA.</div>`;
+    modalList.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-family: var(--font-mono); padding: 1.5rem;">Nenhuma ficha encontrada.</div>`;
     return;
   }
 
@@ -702,7 +970,7 @@ export function renderSheetsModal(roster = [], activeId = "") {
     const qualCount = Array.isArray(charItem.qualities) ? charItem.qualities.filter(q => q.name?.trim()).length : 0;
 
     return `
-      <div class="sheet-roster-card bracket-box ${isActive ? "active-roster-card" : ""}" data-id="${charItem.id}">
+      <div class="sheet-roster-card ${isActive ? "active-roster-card" : ""}" data-id="${charItem.id}">
         <div class="sheet-roster-info">
           <div class="sheet-roster-title-row">
             <span class="sheet-roster-num">#${String(idx + 1).padStart(2, "0")}</span>
@@ -712,11 +980,11 @@ export function renderSheetsModal(roster = [], activeId = "") {
           </div>
           <div class="sheet-roster-meta-row">
             <span>${escapeHtml(itemMeta)}</span>
-            <span>//</span>
+            <span>·</span>
             <span>${escapeHtml(itemArch)}</span>
-            <span>//</span>
+            <span>·</span>
             <span>${qualCount} Qualidade(s)</span>
-            <span>//</span>
+            <span>·</span>
             <span class="sheet-roster-date">Salvo: ${itemUpdated}</span>
           </div>
         </div>
@@ -759,6 +1027,16 @@ function updateCreationPointsAudit(char, derived) {
   if (auditAttr) {
     auditAttr.textContent = `ATRIBUTOS: ${cp.attrPointsSpent} / ${cp.attrPointsMax}`;
     auditAttr.style.color = cp.attrPointsSpent > cp.attrPointsMax ? "var(--term-red)" : (cp.attrPointsSpent === cp.attrPointsMax ? "var(--term-green)" : "var(--term-amber)");
+  }
+  const panelAttrsBadge = document.getElementById("panel-attrs-badge");
+  if (panelAttrsBadge) {
+    panelAttrsBadge.textContent = `ATRIBUTOS: ${cp.attrPointsSpent} / ${cp.attrPointsMax}`;
+    panelAttrsBadge.style.color = cp.attrPointsSpent > cp.attrPointsMax ? "var(--term-red)" : (cp.attrPointsSpent === cp.attrPointsMax ? "var(--term-green)" : "var(--term-amber)");
+  }
+  const panelLevelBadge = document.getElementById("panel-level-badge");
+  if (panelLevelBadge) {
+    const lvlName = GAME_LEVELS[char.character?.gameLevel || "street_runner"]?.name || "Incursor de Rua";
+    panelLevelBadge.textContent = lvlName.replace(/\s*\(.*?\)/, "").toUpperCase();
   }
   if (auditSkill) {
     auditSkill.textContent = `PERÍCIAS: ${cp.skillPointsSpent} / ${cp.skillPointsMax}`;
@@ -821,6 +1099,45 @@ function syncSkillRowDisplay(row, char, skill) {
   }
 }
 
+function syncSummaryReadouts(char, derived) {
+  if (!char) return;
+  const headerEdge = document.getElementById("header-edge-display");
+  const currentEdge = char.condition?.edgeCurrent ?? 1;
+  if (headerEdge) {
+    headerEdge.textContent = currentEdge;
+    headerEdge.style.color = currentEdge <= 0 ? "var(--term-red)" : "var(--term-green)";
+  }
+
+  const panelMonitorsBadge = document.getElementById("panel-monitors-badge");
+  if (panelMonitorsBadge) {
+    const wp = derived?.woundPenalty ?? 0;
+    if (wp < 0) {
+      panelMonitorsBadge.textContent = `PENALIDADE ${wp}D`;
+      panelMonitorsBadge.style.color = wp <= -2 ? "var(--term-red)" : "var(--term-amber)";
+    } else {
+      panelMonitorsBadge.textContent = "SEM FERIMENTOS";
+      panelMonitorsBadge.style.color = "var(--term-green)";
+    }
+  }
+
+  const panelEssenceBadge = document.getElementById("panel-essence-badge");
+  if (panelEssenceBadge && derived?.essence) {
+    panelEssenceBadge.textContent = `ESSÊNCIA ${derived.essence.remaining.toFixed(2)}`;
+  }
+
+  const panelCuesBadge = document.getElementById("panel-cues-badge");
+  if (panelCuesBadge) {
+    const cuesCount = (char.cues || []).filter(c => String(c || "").trim()).length;
+    const dispsCount = (char.dispositions || []).filter(d => String(d || "").trim()).length;
+    panelCuesBadge.textContent = `${cuesCount} ${cuesCount === 1 ? "LANCE" : "LANCES"} • ${dispsCount} DISP`;
+  }
+
+  const panelNotesBadge = document.getElementById("panel-notes-badge");
+  if (panelNotesBadge) {
+    panelNotesBadge.textContent = `${(char.notes || "").length} CARACT.`;
+  }
+}
+
 // Atualiza os elementos da tela quando os dados mudam
 export function renderApp(char, derived, eventMeta = {}) {
   if (!char) return;
@@ -829,16 +1146,40 @@ export function renderApp(char, derived, eventMeta = {}) {
   const metatype = METATYPES[char.character.metatype]?.name || char.character.metatype || "---";
   const archetype = char.character.archetype ? char.character.archetype.toUpperCase() : "---";
 
-  // Atualiza cabeçalho e barra lateral
+  // Atualiza cabeçalho, barra lateral e rodapé
   const headerUser = document.getElementById("header-user-display");
+  const headerWound = document.getElementById("header-wound-display");
   const sidebarAlias = document.getElementById("sidebar-alias-display");
   const sidebarMeta = document.getElementById("sidebar-meta-display");
   const sidebarArch = document.getElementById("sidebar-arch-display");
+  const footerVersion = document.getElementById("footer-app-version");
+  const aboutVersion = document.getElementById("about-app-version");
+  const footerStorage = document.getElementById("footer-storage-label");
 
   if (headerUser) headerUser.textContent = alias.toUpperCase();
+  if (headerWound) {
+    const wp = derived?.woundPenalty ?? 0;
+    headerWound.textContent = wp === 0 ? "0" : `${wp}D`;
+    headerWound.style.color = wp < 0 ? "var(--term-red)" : "var(--term-green)";
+  }
   if (sidebarAlias) sidebarAlias.textContent = alias.toUpperCase();
   if (sidebarMeta) sidebarMeta.textContent = metatype.toUpperCase();
   if (sidebarArch) sidebarArch.textContent = archetype;
+  if (footerVersion) footerVersion.textContent = `v${APP_VERSION}`;
+  if (aboutVersion) aboutVersion.textContent = `v${APP_VERSION}`;
+  if (footerStorage) {
+    if (store.isGmInspecting() || isCloudSessionActive()) {
+      footerStorage.textContent = "NUVEM";
+    } else {
+      footerStorage.textContent = (window.electronAPI && window.electronAPI.isDesktop) ? "%APPDATA%" : "NAVEGADOR";
+    }
+  }
+
+  syncAccountAndInspectUi();
+  syncSummaryReadouts(char, derived);
+  if (document.getElementById("tab-campaigns")?.classList.contains("active")) {
+    renderCampaignsTab();
+  }
 
   // Sincroniza lista de fichas e contadores
   if (typeof store.getRoster === "function") {
@@ -1190,7 +1531,7 @@ function renderAttributesTab(char, derived) {
     }
 
     return `
-      <div class="attr-meter-card bracket-box">
+      <div class="attr-meter-card">
         <div class="attr-meter-header">
           <span class="name">${escapeHtml(attrDef.label)}</span>
           <span class="score">${isEssence ? (Number.isInteger(totalVal) ? totalVal : totalVal.toFixed(2)) : totalVal} <small style="font-size: 0.68rem; color: var(--text-dim); font-weight: 400;">(MÁX ${maxLimit})</small></span>
@@ -1696,7 +2037,7 @@ function renderWeaponsTab(char) {
     return;
   }
   if (weapons.length === 0) {
-    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// ARSENAL VAZIO.</div>`;
+    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">Nenhuma arma registrada.</div>`;
     return;
   }
 
@@ -1707,10 +2048,10 @@ function renderWeaponsTab(char) {
   `;
 
   container.innerHTML = datalistHtml + weapons.map((w, idx) => `
-    <div class="weapon-tactical-card bracket-box">
+    <div class="weapon-tactical-card">
       <div class="weapon-card-header">
         <div class="weapon-reg-title-wrap" style="display: flex; align-items: center; gap: 0.75rem; flex: 1;">
-          <span class="weapon-reg-id">WEAPON // 00${idx + 1}</span>
+          <span class="weapon-reg-id">ARMA ${String(idx + 1).padStart(2, "0")}</span>
           <input type="text" class="field-input wep-name-input" data-index="${idx}" list="sra-weapons-datalist" value="${escapeHtml(w.name)}" style="font-weight: 700; color: var(--term-green); flex: 1;" placeholder="Nome da Arma..." />
         </div>
         <div style="display: flex; gap: 0.4rem;">
@@ -1768,7 +2109,7 @@ function renderShadowAmpsTab(char, derived) {
     return;
   }
   if (amps.length === 0) {
-    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// NENHUMA AMPLIFICAÇÃO INSTALADA.</div>`;
+    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">Nenhuma amplificação registrada.</div>`;
     return;
   }
 
@@ -1776,7 +2117,7 @@ function renderShadowAmpsTab(char, derived) {
     <div class="amp-diagnostic-item">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
         <div style="display: flex; align-items: center; gap: 0.5rem; flex: 2;">
-          <span class="sys-tag" style="color: var(--term-green);">[●] INSTALLED</span>
+          <span class="sys-tag" style="color: var(--term-cyan);">AMP ${String(idx + 1).padStart(2, "0")}</span>
           <input type="text" class="field-input amp-name-input" data-index="${idx}" value="${escapeHtml(amp.name)}" style="font-weight: 700; color: var(--text-bright);" placeholder="Nome da Amplificação..." />
         </div>
 
@@ -1820,7 +2161,7 @@ function renderGearTab(char) {
     if (isEditingText && gearContainer.querySelectorAll(".gear-name-input").length === gear.length) {
       // Mantém o foco se estiver digitando nos equipamentos
     } else if (gear.length === 0) {
-      gearContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">// INVENTÁRIO VAZIO.</div>`;
+      gearContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">Nenhum equipamento registrado.</div>`;
     } else {
       gearContainer.innerHTML = gear.map((g, idx) => `
         <div class="gear-tactical-row" style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.45rem;">
@@ -1845,10 +2186,10 @@ function renderContactsTab(char) {
     if (isEditingText && contactsContainer.querySelectorAll(".contact-name-input").length === contacts.length) {
       // Mantém o foco se estiver digitando nos contatos
     } else if (contacts.length === 0) {
-      contactsContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">// NENHUM CONTATO REGISTRADO.</div>`;
+      contactsContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">Nenhum contato registrado.</div>`;
     } else {
       contactsContainer.innerHTML = contacts.map((c, idx) => `
-        <div class="weapon-tactical-card bracket-box">
+        <div class="weapon-tactical-card">
           <div class="contact-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
             <input type="text" class="field-input contact-name-input" data-index="${idx}" value="${escapeHtml(c.name)}" style="font-weight: 700; color: var(--term-green); flex: 2;" placeholder="Contato..." />
             <input type="text" class="field-input contact-role-input" data-index="${idx}" value="${escapeHtml(c.role || "")}" placeholder="Papel / Ocupação..." style="flex: 2; margin-left: 0.5rem;" />
@@ -1915,7 +2256,7 @@ export function renderVehiclesTab(char, derived) {
   }
 
   if (vehicles.length === 0) {
-    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// HANGAR DE VEÍCULOS & DRONES VAZIO</div>`;
+    container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">Nenhum veículo ou drone registrado.</div>`;
     return;
   }
 
@@ -1990,12 +2331,12 @@ export function renderVehiclesTab(char, derived) {
     }).join("");
 
     return `
-      <div class="vehicle-tactical-card bracket-box ${isRv ? "is-jumped-in" : ""}" data-index="${idx}" style="margin-bottom: 1.25rem;">
+      <div class="vehicle-tactical-card ${isRv ? "is-jumped-in" : ""}" data-index="${idx}" style="margin-bottom: 1.25rem;">
         <!-- Cabeçalho do Veículo / Drone -->
         <div class="vehicle-card-topbar" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-panel);">
           <div style="display: flex; align-items: center; gap: 0.6rem; flex: 1; min-width: 250px;">
             <span class="sys-tag" style="color: ${isDrone ? "var(--term-cyan)" : "var(--term-green)"}; font-weight: 700;">
-              ${isDrone ? "DRONE // 00" + (idx + 1) : "VEÍCULO // 00" + (idx + 1)}
+              ${isDrone ? "DRONE " + String(idx + 1).padStart(2, "0") : "VEÍCULO " + String(idx + 1).padStart(2, "0")}
             </span>
             <input type="text" class="field-input veh-name-input" data-index="${idx}" value="${escapeHtml(veh.name || "")}" placeholder="Modelo do Veículo / Drone..." style="font-weight: 700; color: ${isRv ? "var(--term-cyan)" : "var(--term-green)"}; font-size: 0.95rem; flex: 1;" />
           </div>
@@ -2269,12 +2610,500 @@ export function openThemeModal(activeThemeId, activeCustomHex) {
   const modal = document.getElementById("modal-theme-selector");
   if (!modal) return;
   renderThemeModal(activeThemeId, activeCustomHex);
-  modal.classList.add("active");
+  openModalWithFocus(modal, ".theme-preset-card.active");
 }
 
 // Fecha o modal de temas
 export function closeThemeModal() {
   const modal = document.getElementById("modal-theme-selector");
-  if (modal) modal.classList.remove("active");
+  if (modal) closeModalWithFocus(modal);
+}
+
+// Estado interno da aba ativa no modal de autenticação
+let authModalTab = "login";
+
+// Sincroniza botão de conta no cabeçalho e banner de inspeção do Mestre
+export function syncAccountAndInspectUi() {
+  const auth = getCloudAuthState();
+  const inspectState = store.getGmInspectState();
+
+  const authBtn = document.getElementById("btn-header-auth");
+  const authDot = document.getElementById("header-auth-dot");
+  const authLabel = document.getElementById("header-auth-label");
+
+  if (authBtn && authDot && authLabel) {
+    if (auth.isAuthenticated) {
+      authDot.className = "led-indicator led-green";
+      authLabel.textContent = auth.displayName || "CONTA";
+      authBtn.title = `Conta conectada (${auth.user?.email || auth.displayName})`;
+    } else {
+      authDot.className = "led-indicator led-amber";
+      authLabel.textContent = "ENTRAR";
+      authBtn.title = "Entrar, Criar Conta e Sincronização na Nuvem";
+    }
+  }
+
+  const gmBanner = document.getElementById("gm-inspect-banner");
+  const gmText = document.getElementById("gm-inspect-text");
+  if (gmBanner) {
+    if (inspectState) {
+      const playerLabel = (inspectState.playerName || "JOGADOR").toUpperCase();
+      const charLabel = (inspectState.characterAlias || inspectState.characterName || "RUNNER").toUpperCase();
+      if (gmText) {
+        gmText.textContent = `MODO MESTRE // EDITANDO FICHA DE ${playerLabel} (${charLabel})`;
+      }
+      gmBanner.style.display = "flex";
+    } else {
+      gmBanner.style.display = "none";
+    }
+  }
+
+  const footerStorage = document.getElementById("footer-storage-label");
+  if (footerStorage) {
+    if (store.isGmInspecting() || isCloudSessionActive()) {
+      footerStorage.textContent = "NUVEM";
+    } else {
+      footerStorage.textContent = (window.electronAPI && window.electronAPI.isDesktop) ? "%APPDATA%" : "NAVEGADOR";
+    }
+  }
+}
+
+export function setAuthModalFeedback(message = "", type = "info") {
+  const box = document.getElementById("auth-feedback-box");
+  if (!box) return;
+  box.classList.remove("is-error", "is-success");
+  if (!message) {
+    box.style.display = "none";
+    box.textContent = "";
+    return;
+  }
+  if (type === "error") box.classList.add("is-error");
+  if (type === "success") box.classList.add("is-success");
+  box.textContent = message;
+  box.style.display = "block";
+}
+
+export function setAuthModalTab(tab = "login") {
+  authModalTab = (tab === "signup" || tab === "reset") ? tab : "login";
+  setAuthModalFeedback("");
+  renderAuthModal();
+}
+
+export function getAuthModalTab() {
+  return authModalTab;
+}
+
+export function renderAuthModal() {
+  const auth = getCloudAuthState();
+  const loggedOutView = document.getElementById("auth-logged-out-view");
+  const loggedInView = document.getElementById("auth-logged-in-view");
+  if (!loggedOutView || !loggedInView) return;
+
+  if (!auth.isAuthenticated) {
+    loggedOutView.style.display = "flex";
+    loggedInView.style.display = "none";
+
+    document.getElementById("tab-btn-auth-login")?.classList.toggle("active", authModalTab === "login");
+    document.getElementById("tab-btn-auth-signup")?.classList.toggle("active", authModalTab === "signup");
+    document.getElementById("tab-btn-auth-reset")?.classList.toggle("active", authModalTab === "reset");
+
+    const nameWrap = document.getElementById("auth-field-name-wrap");
+    const passWrap = document.getElementById("auth-field-password-wrap");
+    const passInput = document.getElementById("auth-input-password");
+    const submitBtn = document.getElementById("btn-auth-submit");
+
+    if (nameWrap) nameWrap.style.display = authModalTab === "signup" ? "block" : "none";
+    if (passWrap) passWrap.style.display = authModalTab === "reset" ? "none" : "block";
+    if (passInput) {
+      passInput.setAttribute("autocomplete", authModalTab === "signup" ? "new-password" : "current-password");
+    }
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      if (authModalTab === "signup") {
+        submitBtn.textContent = "CRIAR CONTA E SINCRONIZAR";
+      } else if (authModalTab === "reset") {
+        submitBtn.textContent = "ENVIAR E-MAIL DE REDEFINIÇÃO";
+      } else {
+        submitBtn.textContent = "ENTRAR NA CONTA";
+      }
+    }
+    return;
+  }
+
+  loggedOutView.style.display = "none";
+  loggedInView.style.display = "flex";
+
+  const emailEl = document.getElementById("auth-account-email");
+  const nameInput = document.getElementById("auth-profile-name-input");
+  const migrateBox = document.getElementById("auth-migrate-box");
+  const migrateText = document.getElementById("auth-migrate-text");
+
+  if (emailEl) {
+    emailEl.textContent = auth.user?.email || auth.displayName || "CONTA CONECTADA";
+  }
+  if (nameInput && document.activeElement !== nameInput) {
+    nameInput.value = auth.displayName || "";
+  }
+
+  const unmigrated = getUnmigratedGuestCharacters(auth.user?.id);
+  if (migrateBox) {
+    if (unmigrated.length > 0) {
+      migrateBox.style.display = "block";
+      if (migrateText) {
+        migrateText.textContent = `Você possui ${unmigrated.length} ficha(s) salva(s) localmente neste dispositivo que ainda não foram enviadas para esta conta.`;
+      }
+    } else {
+      migrateBox.style.display = "none";
+    }
+  }
+}
+
+export function openAuthModal(initialTab = null) {
+  if (initialTab === "login" || initialTab === "signup" || initialTab === "reset") {
+    authModalTab = initialTab;
+  }
+  setAuthModalFeedback("");
+  renderAuthModal();
+  const modal = document.getElementById("modal-auth");
+  if (modal) openModalWithFocus(modal, "#auth-input-email");
+}
+
+export function closeAuthModal() {
+  const modal = document.getElementById("modal-auth");
+  if (modal) closeModalWithFocus(modal);
+}
+
+function formatMiniDiceRow(roll) {
+  const dice = Array.isArray(roll?.dice) ? roll.dice : [];
+  if (dice.length === 0) return "";
+  return `
+    <div class="roll-feed-dice-row">
+      ${dice.map((d) => {
+        const val = Number(d?.val ?? d?.value ?? 0);
+        const isHit = Boolean(d?.isHit) || val >= 5;
+        const isAnarchy = Boolean(d?.isAnarchy);
+        const isOne = val === 1;
+        const classes = [
+          "roll-mini-die",
+          isHit ? "is-hit" : "",
+          isAnarchy ? "is-anarchy" : "",
+          isOne ? "is-one" : ""
+        ].filter(Boolean).join(" ");
+        const title = isAnarchy ? `Dado de Anarquia: ${val}` : `D6: ${val}`;
+        return `<span class="${classes}" title="${title}">${val}${isAnarchy ? "A" : ""}</span>`;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderRollsFeedHtml(rolls = []) {
+  if (!Array.isArray(rolls) || rolls.length === 0) {
+    return `<div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim); padding: 0.65rem 0;">// Nenhuma rolagem registrada nesta campanha ainda. Use o botão ROLAR DADOS (D6) com uma ficha desta campanha selecionada.</div>`;
+  }
+
+  return rolls.map((roll) => {
+    const isGlitch = Boolean(roll.isGlitch || roll.isAnarchyGlitch);
+    const isExploit = Boolean(roll.isAnarchyExploit);
+    const isSecret = Boolean(roll.isGmSecret);
+    const itemClasses = [
+      "roll-feed-item",
+      isGlitch ? "has-glitch" : "",
+      isExploit ? "has-exploit" : "",
+      isSecret ? "is-secret-roll" : ""
+    ].filter(Boolean).join(" ");
+
+    const charLabel = roll.characterAlias ? ` (${escapeHtml(roll.characterAlias)})` : "";
+    const statusTags = [
+      roll.specUsed ? `<span class="sys-tag" style="color: var(--term-cyan); font-size: 0.6rem;">ESP: ${escapeHtml(roll.specName || "+2D")}</span>` : "",
+      roll.useEdgePreRoll ? `<span class="sys-tag" style="color: var(--term-amber); font-size: 0.6rem;">TRUNFO +3D</span>` : "",
+      roll.isEdgeReroll ? `<span class="sys-tag" style="color: var(--term-amber); font-size: 0.6rem;">RERROLAGEM TRUNFO</span>` : "",
+      isSecret ? `<span class="sys-tag" style="color: var(--term-amber-bright); font-size: 0.6rem;">ROLAGEM SECRETA DO MESTRE</span>` : "",
+      isGlitch ? `<span class="sys-tag" style="color: var(--term-red-bright); font-size: 0.6rem;">${roll.useAnarchyDie ? "COMPLICAÇÃO ANARQUIA" : "FALHA"}</span>` : "",
+      isExploit ? `<span class="sys-tag" style="color: var(--term-cyan); font-size: 0.6rem;">PROEZA (5/6 NA ANARQUIA)</span>` : ""
+    ].filter(Boolean).join(" ");
+
+    return `
+      <div class="${itemClasses}">
+        <div class="roll-feed-top">
+          <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+            <strong style="color: var(--text-bright); font-size: 0.84rem;">${escapeHtml(roll.rollerName || "Runner")}${charLabel}</strong>
+            <span style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--term-green);">// ${escapeHtml(roll.rollTitle || "Rolagem D6")} (${Number(roll.poolSize) || 0}d6)</span>
+            ${statusTags}
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.55rem;">
+            <span class="sys-tag" style="color: ${roll.hits > 0 ? "var(--term-green-bright)" : "var(--text-muted)"}; font-weight: 700;">
+              ${Number(roll.hits) || 0} ACERTO${Number(roll.hits) === 1 ? "" : "S"}
+            </span>
+            <span style="font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-dim);">${escapeHtml(roll.timestamp || "")}</span>
+          </div>
+        </div>
+        ${formatMiniDiceRow(roll)}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderGmRosterHtml(gmRoster = [], campaignId) {
+  const players = (Array.isArray(gmRoster) ? gmRoster : []).filter(m => m.role !== "gm");
+  if (players.length === 0) {
+    return `<div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim); padding: 0.5rem 0;">// Nenhum jogador entrou nesta campanha ainda. Copie e envie o link de convite acima.</div>`;
+  }
+
+  return `<div class="gm-players-grid">${players.map((member) => {
+    const ch = member.character;
+    const derived = ch ? calculateDerivedStats(ch) : null;
+    const physMax = derived?.physMax ?? 9;
+    const physDmg = Number(ch?.condition?.physicalDamage) || 0;
+    const stunMax = derived?.stunMax ?? 9;
+    const stunDmg = Number(ch?.condition?.stunDamage) || 0;
+    const armorMax = derived?.armorMax ?? 0;
+    const armorDmg = Number(ch?.condition?.armorDamage) || 0;
+    const armorRem = Math.max(0, armorMax - armorDmg);
+    const edgeCur = ch?.condition?.edgeCurrent ?? (ch?.attributes?.edg?.base ?? 1);
+    const edgeMax = ch?.attributes?.edg?.base ?? 6;
+    const plotPts = Number(ch?.character?.plotPoints) || 0;
+    const woundPenalty = derived?.woundPenalty ?? 0;
+    const charTitle = ch
+      ? escapeHtml(ch.character?.alias || ch.character?.name || "Runner sem nome")
+      : (member.characterAlias || member.characterName ? escapeHtml(member.characterAlias || member.characterName) : "Sem ficha vinculada");
+    const charSub = ch
+      ? `${escapeHtml(ch.character?.metatype || "Humano")}${ch.character?.archetype ? ` // ${escapeHtml(ch.character.archetype)}` : ""}`
+      : "Jogador ainda não vinculou uma ficha";
+
+    return `
+      <div class="gm-player-card">
+        <div class="gm-player-header">
+          <div>
+            <div style="font-family: var(--font-tech); font-size: 0.66rem; color: var(--term-green); letter-spacing: 0.08em;">
+              JOGADOR: ${escapeHtml(member.playerName || "Runner")}
+            </div>
+            <div style="font-family: var(--font-heading); font-size: 1.05rem; font-weight: 700; color: var(--text-bright); margin-top: 0.1rem;">
+              ${charTitle}
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted);">
+              ${charSub}
+            </div>
+          </div>
+          <span class="sys-tag" style="color: ${woundPenalty < 0 ? "var(--term-red-bright)" : "var(--term-green)"}; font-size: 0.62rem;">
+            FERIM: ${woundPenalty}
+          </span>
+        </div>
+
+        ${ch ? `
+          <div class="gm-player-metrics">
+            <div class="gm-mini-stat">
+              <span class="m-lbl">FÍSICO</span>
+              <span class="m-val" style="color: var(--term-red-bright);">${physDmg}/${physMax}</span>
+            </div>
+            <div class="gm-mini-stat">
+              <span class="m-lbl">ATORD.</span>
+              <span class="m-val" style="color: var(--term-cyan);">${stunDmg}/${stunMax}</span>
+            </div>
+            <div class="gm-mini-stat">
+              <span class="m-lbl">ARMADURA</span>
+              <span class="m-val" style="color: var(--term-amber);">${armorRem}/${armorMax}</span>
+            </div>
+            <div class="gm-mini-stat">
+              <span class="m-lbl">TRUNFO</span>
+              <span class="m-val" style="color: var(--term-green);">${edgeCur}/${edgeMax}</span>
+            </div>
+            <div class="gm-mini-stat">
+              <span class="m-lbl">TRAMA</span>
+              <span class="m-val" style="color: var(--term-purple);">${plotPts}</span>
+            </div>
+            <div class="gm-mini-stat">
+              <span class="m-lbl">KARMA</span>
+              <span class="m-val">${Number(ch.character?.karma) || 0}</span>
+            </div>
+          </div>
+        ` : ""}
+
+        <div style="display: flex; gap: 0.45rem; justify-content: flex-end; flex-wrap: wrap; margin-top: auto;">
+          ${ch ? `
+            <button type="button" class="btn-term btn-term-sm btn-term-primary btn-gm-open-sheet"
+              data-member-user-id="${escapeHtml(member.userId)}"
+              data-char-id="${escapeHtml(member.characterId)}">
+              ABRIR / EDITAR FICHA
+            </button>
+          ` : ""}
+          <button type="button" class="btn-term btn-term-sm btn-term-danger btn-gm-remove-player"
+            data-campaign-id="${escapeHtml(campaignId)}"
+            data-member-user-id="${escapeHtml(member.userId)}"
+            data-player-name="${escapeHtml(member.playerName || "Jogador")}">
+            REMOVER
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("")}</div>`;
+}
+
+export function renderCampaignsTab() {
+  const auth = getCloudAuthState();
+  const loggedOutBox = document.getElementById("campaigns-logged-out-box");
+  const loggedInBox = document.getElementById("campaigns-logged-in-box");
+  if (!loggedOutBox || !loggedInBox) return;
+
+  if (!auth.isAuthenticated) {
+    loggedOutBox.style.display = "block";
+    loggedInBox.style.display = "none";
+    return;
+  }
+
+  loggedOutBox.style.display = "none";
+  loggedInBox.style.display = "block";
+
+  const listEl = document.getElementById("campaigns-list-container");
+  const detailEl = document.getElementById("campaign-detail-container");
+  const snap = getCampaignStateSnapshot();
+
+  if (listEl) {
+    if (!snap.campaigns || snap.campaigns.length === 0) {
+      listEl.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim);">// Você ainda não participa de nenhuma campanha. Crie uma mesa como Mestre ou cole um link de convite acima.</div>`;
+    } else {
+      listEl.innerHTML = snap.campaigns.map((camp) => {
+        const isActive = camp.campaign_id === snap.selectedCampaignId;
+        const isGm = camp.my_role === "gm";
+        return `
+          <button type="button" class="campaign-select-card ${isActive ? "active" : ""}" data-campaign-id="${escapeHtml(camp.campaign_id)}">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;">
+              <span class="campaign-card-title">${escapeHtml(camp.name || "Campanha")}</span>
+              <span class="sys-tag" style="color: ${isGm ? "var(--term-amber)" : "var(--term-green)"}; font-size: 0.6rem;">
+                ${isGm ? "MESTRE" : "JOGADOR"}
+              </span>
+            </div>
+            <div class="campaign-card-meta">
+              <span>Mestre: ${escapeHtml(camp.gm_name || "---")}</span>
+              <span>${Number(camp.member_count) || 1} participante(s)</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+  }
+
+  if (detailEl) {
+    const camp = snap.selectedCampaign;
+    if (!camp) {
+      detailEl.innerHTML = "";
+      return;
+    }
+
+    const isGm = camp.my_role === "gm";
+    const inviteLink = camp.invite_code ? buildCampaignInviteLink(camp.invite_code) : "";
+    const myRoster = store.getRoster();
+
+    const gmControlsHtml = isGm ? `
+      <div class="term-panel bracket-box" style="margin-top: 1.1rem;">
+        <div class="term-panel-header">
+          <div class="term-panel-title">
+            <span class="prefix">05.4</span> Link de Convite &amp; Visão do Mestre
+          </div>
+          <span class="sys-tag" style="color: var(--term-amber);">MODO MESTRE ATIVO</span>
+        </div>
+        <div class="term-panel-body" style="display: flex; flex-direction: column; gap: 0.9rem;">
+          <div class="campaign-invite-box">
+            <span style="font-family: var(--font-tech); font-size: 0.66rem; color: var(--text-muted);">CONVITE:</span>
+            <span class="campaign-invite-url" title="${escapeHtml(inviteLink)}">${escapeHtml(inviteLink)}</span>
+            <button type="button" class="btn-term btn-term-sm btn-term-primary btn-copy-campaign-link" data-link="${escapeHtml(inviteLink)}">COPIAR LINK</button>
+            <button type="button" class="btn-term btn-term-sm btn-regen-campaign-link" data-campaign-id="${escapeHtml(camp.campaign_id)}" title="Gerar um novo link e invalidar o anterior">RENOVAR LINK</button>
+          </div>
+
+          <div>
+            <div class="field-label" style="margin-bottom: 0.5rem;">RUNNERS NA MESA (VISÍVEL E EDITÁVEL APENAS PELO MESTRE)</div>
+            ${renderGmRosterHtml(snap.gmRoster, camp.campaign_id)}
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; padding-top: 0.45rem; border-top: 1px dashed var(--border-panel);">
+            <button type="button" class="btn-term btn-term-sm btn-term-danger btn-delete-campaign" data-campaign-id="${escapeHtml(camp.campaign_id)}" data-campaign-name="${escapeHtml(camp.name || "")}">
+              ENCERRAR E EXCLUIR CAMPANHA
+            </button>
+          </div>
+        </div>
+      </div>
+    ` : `
+      <div class="term-panel bracket-box" style="margin-top: 1.1rem;">
+        <div class="term-panel-header">
+          <div class="term-panel-title">
+            <span class="prefix">05.4</span> Minha Participação na Mesa
+          </div>
+          <span class="sys-tag" style="color: var(--term-green);">MESTRE: ${escapeHtml(camp.gm_name || "---")}</span>
+        </div>
+        <div class="term-panel-body" style="display: flex; justify-content: space-between; align-items: flex-end; gap: 0.85rem; flex-wrap: wrap;">
+          <div class="field-block" style="margin: 0; flex: 1; min-width: 220px;">
+            <div class="field-label">MINHA FICHA VINCULADA NESTA CAMPANHA (PRIVADA PARA OUTROS JOGADORES)</div>
+            <select id="select-campaign-my-char" class="field-input" data-campaign-id="${escapeHtml(camp.campaign_id)}">
+              <option value="">— Nenhuma ficha vinculada —</option>
+              ${myRoster.map((c) => {
+                const label = c.character?.alias || c.character?.name || "Runner sem nome";
+                const selectedAttr = camp.my_character_id === c.id ? "selected" : "";
+                return `<option value="${escapeHtml(c.id)}" ${selectedAttr}>${escapeHtml(label)}</option>`;
+              }).join("")}
+            </select>
+          </div>
+          <button type="button" class="btn-term btn-term-sm btn-term-danger btn-leave-campaign" data-campaign-id="${escapeHtml(camp.campaign_id)}" data-campaign-name="${escapeHtml(camp.name || "")}">
+            SAIR DA CAMPANHA
+          </button>
+        </div>
+      </div>
+    `;
+
+    detailEl.innerHTML = `
+      ${gmControlsHtml}
+      <div class="term-panel bracket-box" style="margin-top: 1.1rem;">
+        <div class="term-panel-header">
+          <div class="term-panel-title">
+            <span class="prefix">05.5</span> Feed de Rolagens em Tempo Real
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="sys-tag" style="color: var(--term-green);">${snap.campaignRolls.length} REGISTRO(S)</span>
+            <button type="button" id="btn-campaign-open-dice" class="btn-term btn-term-sm btn-term-primary">ROLAR DADOS (D6)</button>
+          </div>
+        </div>
+        <div class="term-panel-body">
+          <div class="campaign-rolls-feed">
+            ${renderRollsFeedHtml(snap.campaignRolls)}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+export function openInviteModal(invitePreview) {
+  const modal = document.getElementById("modal-campaign-invite");
+  if (!modal || !invitePreview) return;
+
+  const codeSub = document.getElementById("invite-code-subtitle");
+  const campName = document.getElementById("invite-campaign-name");
+  const campGm = document.getElementById("invite-campaign-gm");
+  const campDesc = document.getElementById("invite-campaign-desc");
+  const charSelect = document.getElementById("select-invite-character");
+
+  modal.setAttribute("data-invite-code", invitePreview.invite_code || "");
+  if (codeSub) codeSub.textContent = `CÓDIGO DO CONVITE: ${invitePreview.invite_code || "---"}`;
+  if (campName) campName.textContent = invitePreview.name || "Campanha Shadowrun";
+  if (campGm) campGm.textContent = `Mestre: ${invitePreview.gm_name || "Desconhecido"}`;
+  if (campDesc) campDesc.textContent = invitePreview.description || "";
+
+  if (charSelect) {
+    const roster = store.getRoster();
+    const activeId = store.getActiveId();
+    charSelect.innerHTML = `
+      ${roster.map((c) => {
+        const label = c.character?.alias || c.character?.name || "Runner sem nome";
+        const selectedAttr = c.id === activeId ? "selected" : "";
+        return `<option value="${escapeHtml(c.id)}" ${selectedAttr}>${escapeHtml(label)}</option>`;
+      }).join("")}
+      <option value="">Sem ficha vinculada por enquanto</option>
+    `;
+  }
+
+  openModalWithFocus(modal, "#select-invite-character");
+}
+
+export function closeInviteModal() {
+  const modal = document.getElementById("modal-campaign-invite");
+  if (modal) closeModalWithFocus(modal);
 }
 

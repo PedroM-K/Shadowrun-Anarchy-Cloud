@@ -185,38 +185,6 @@
   box-shadow: 0 0 6px var(--term-cyan);
 }
 
-/* Feixe luminoso ao passar o mouse */
-.term-panel::before,
-.sidebar-runner-card::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 1.5px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(var(--term-green-rgb), 0.1) 20%,
-    var(--term-green) 50%,
-    rgba(var(--term-green-rgb), 0.1) 80%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.term-panel:hover::before,
-.term-panel:focus-within::before {
-  animation: scannerSweep 2.2s infinite ease-in-out;
-}
-
-/* Efeito ao passar o mouse no título */
-.sys-title-group:hover h1 {
-  animation: crtFlicker 0.4s ease-in-out;
-}
-
 /* Chuva de código Matrix no fundo */
 #matrix-rain-canvas {
   position: fixed;

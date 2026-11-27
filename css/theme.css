@@ -201,7 +201,7 @@ code, pre, .mono, .sys-tag, .stat-num, .num {
   line-height: 1;
 }
 
-/* Caixas com cantos estilizados */
+/* Caixas com cantos estilizados e filtro translúcido */
 .bracket-box {
   position: relative;
   background: var(--bg-card);
@@ -212,16 +212,19 @@ code, pre, .mono, .sys-tag, .stat-num, .num {
               box-shadow var(--duration-component) var(--ease-out-soft);
 }
 
-/* Cantoneiras nos quatro cantos */
+/* Cantoneiras luminosas nos cantos */
 .bracket-box::before,
 .bracket-box::after {
   content: "";
   position: absolute;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   pointer-events: none;
   z-index: 3;
-  transition: all var(--duration-component) var(--ease-out-soft);
+  opacity: 0.85;
+  transition: border-color var(--duration-component) var(--ease-out-soft),
+              box-shadow var(--duration-component) var(--ease-out-soft),
+              opacity var(--duration-component) var(--ease-out-soft);
 }
 
 .bracket-box::before {
@@ -244,16 +247,14 @@ code, pre, .mono, .sys-tag, .stat-num, .num {
 .bracket-box:focus-within::before {
   border-color: var(--term-green-bright);
   box-shadow: -1px -1px 8px var(--term-green-glow);
-  width: 10px;
-  height: 10px;
+  opacity: 1;
 }
 
 .bracket-box:hover::after,
 .bracket-box:focus-within::after {
   border-color: var(--term-green-bright);
   box-shadow: 1px 1px 8px var(--term-green-glow);
-  width: 10px;
-  height: 10px;
+  opacity: 1;
 }
 
 /* Barra de rolagem */

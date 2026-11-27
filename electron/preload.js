@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getAppInfo: () => ipcRenderer.invoke("app:getInfo"),
   loadRoster: () => ipcRenderer.invoke("storage:loadRoster"),
   saveCharacter: (charData) => ipcRenderer.invoke("storage:saveCharacter", charData),
+  saveCharacterSync: (charData) => ipcRenderer.sendSync("storage:saveCharacterSync", charData),
   saveRoster: (roster) => ipcRenderer.invoke("storage:saveRoster", roster),
   deleteCharacter: (charId) => ipcRenderer.invoke("storage:deleteCharacter", charId),
   setActiveId: (id) => ipcRenderer.invoke("storage:setActiveId", id),

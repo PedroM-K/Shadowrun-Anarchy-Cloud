@@ -225,7 +225,7 @@ function setupApplicationMenu() {
               type: "info",
               title: "Terminal Clandestino de Gerenciamento de Runner",
               message: "Terminal Clandestino de Gerenciamento de Runner\nShadowrun: Anarchy — Gerenciador de Fichas",
-              detail: `Versão Desktop: 1.0.0\nDesenvolvido por Pedro Moreira de Souza\n© 2026 Pedro Moreira de Souza. Direitos reservados aos respectivos titulares.\n\nNode: ${process.versions.node} | Electron: ${process.versions.electron}\nArmazenamento Local: ${storageService.dataDir}\n\nProjeto amador independente sem fins comerciais de apoio ao RPG.\nShadowrun é marca registrada de The Topps Company, Inc. e Catalyst Game Labs.\nConsulte LICENSE.md e THIRD-PARTY-NOTICES.md para termos de uso e licenças de terceiros.`,
+              detail: `Versão Desktop: ${app.getVersion()}\nDesenvolvido por Pedro Moreira de Souza\n© 2026 Pedro Moreira de Souza. Direitos reservados aos respectivos titulares.\n\nFerramenta independente sem fins comerciais de apoio ao RPG Shadowrun: Anarchy.\nShadowrun é marca registrada de The Topps Company, Inc. e Catalyst Game Labs.\n\nArmazenamento Local: ${storageService.dataDir}\nNode: ${process.versions.node} | Electron: ${process.versions.electron}\n\nConsulte LICENSE.md e THIRD-PARTY-NOTICES.md para termos de uso e licenças de terceiros.`,
               buttons: ["OK"]
             });
           }
@@ -385,7 +385,7 @@ async function handleRestoreBackup() {
 
   if (confirm.response !== 0) return { success: false, canceled: true };
 
-  const res = storageService.restoreBackup(filePaths[0]);
+  const res = storageService.restoreFullBackup(filePaths[0]);
   if (res.success) {
     dialog.showMessageBox(mainWindow, {
       type: "info",
@@ -475,6 +475,17 @@ ipcMain.handle("storage:loadRoster", () => {
 
 ipcMain.handle("storage:saveCharacter", (_event, charData) => {
   return storageService.saveCharacter(charData);
+});
+
+ipcMain.on("storage:saveCharacterSync", (event, charData) => {
+  try {
+    if (!storageService) {
+      storageService = new StorageService(app);
+    }
+    event.returnValue = storageService.saveCharacter(charData);
+  } catch (err) {
+    event.returnValue = { success: false, error: err.message };
+  }
 });
 
 ipcMain.handle("storage:saveRoster", (_event, roster) => {

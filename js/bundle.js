@@ -10,6 +10,9 @@
 
   const SCHEMA_VERSION = 1;
   const SYSTEM_NAME = "Shadowrun: Anarchy";
+  const APP_WEB_URL = "https://pedrom-k.github.io/Shadowrun-Anarchy-Cloud/";
+  const SUPABASE_URL = "https://jvqapjwrwmvxkmsxkoyg.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Hd1funee9wArwmPJpk-B4Q_dhkuOuFX";
   const STORAGE_KEY = "sra_sheet_active_char_v2";
   const STORAGE_ROSTER_KEY = "sra_characters_roster_v2";
   const STORAGE_ACTIVE_ID_KEY = "sra_active_character_id_v2";
@@ -172,42 +175,42 @@
       label: "Força",
       short: "STR",
       description: "Constituição, saúde física, dano corpo a corpo e Monitor Físico.",
-      fullText: "É o quanto você é forte. Dã. Também representa a sua constituição, uma medida da saúde física e resiliência. Força determina o seu Monitor de Condição Física — a quantidade de dano que pode absorver — assim como a quantidade de dano que causa em combate corpo a corpo, então se você planeja socar muito, isso te ajuda a socar mais pesado."
+      fullText: "Mede potência muscular e vigor físico. Define o dano base de ataques corpo a corpo e o tamanho do Monitor Físico (8 + metade de Força, arredondado para cima)."
     },
     {
       key: "agi",
       label: "Agilidade",
       short: "AGI",
       description: "Coordenação motora, reflexos, pontaria e combate.",
-      fullText: "Não é só questão de poder — é como você o usa. Agilidade é uma combinação de coordenação de movimento, flexibilidade, equilíbrio e reação — reflexos e atenção às situações. Esse atributo cobre o quão boa uma pessoa é em combate, seja à distância, combate próximo, corpo a corpo, ou até veículo a veículo."
+      fullText: "Representa coordenação, equilíbrio e velocidade de reação. Atributo-chave para combate armado/desarmado, furtividade, atletismo e pilotagem."
     },
     {
       key: "wil",
       label: "Vontade",
       short: "WIL",
       description: "Resistência mental, persistência e Monitor de Atordoamento.",
-      fullText: "Quando você está cambaleando por um prédio enlameado e arruinado no desoleiro enquanto a chuva ácida dissolve o seu casaco, você segue em frente ou vai para casa e faz um chazinho? Vontade ajuda a determinar a resposta. É uma mistura do desejo do seu personagem de insistir contra a adversidade em qualquer condição e aquela voz instintiva que antecipa uma emboscada ou te diz quando é hora de vazar daí. Vontade determina quantas caixas você tem no seu Monitor de Condição de Atordoamento, que mede a quantidade de socos (e outros danos parecidos) que pode sofrer antes de cair inconsciente."
+      fullText: "Indica disciplina, foco sob pressão e resiliência mental. Define o Monitor de Atordoamento (8 + metade de Vontade, arredondado para cima) e testes mágicos/mentais."
     },
     {
       key: "log",
       label: "Lógica",
       short: "LOG",
       description: "Faculdades mentais, intelecto e perícias da Matriz.",
-      fullText: "Isso corresponde às faculdades mentais do personagem, sejam manha das ruas, ciência estudada, ou simplesmente um brilhantismo inerente. Ajuda a dar uma resposta rápida à questão sempre presente: “Se você é tão inteligente, por que ainda está nas ruas?”"
+      fullText: "Reflete raciocínio analítico e conhecimento técnico. Base para invasão na Matriz, eletrônica, engenharia, medicina e defesa mental/matricial."
     },
     {
       key: "cha",
       label: "Carisma",
       short: "CHA",
       description: "Presença social, liderança e resolução na lábia.",
-      fullText: "Você não precisa atirar mais que alguém se pode convencer esse alguém a nem sacar a arma. Carisma é a habilidade do seu personagem de sair de uma situação na base da lábia — a sua presença ao entrar numa sala e tomar o comando."
+      fullText: "Mede magnetismo pessoal, persuasão e leitura social. Usado em negociação, intimidação, disfarce e liderança."
     },
     {
       key: "edg",
       label: "Trunfo",
       short: "EDG",
       description: "Pontos para dados extras e re-rolagens na sessão.",
-      fullText: "Trunfo é um número muito especial para cada personagem. Diferente de outros Atributos, ele não corresponde a uma quantidade de dados; em vez disso, pode ser gasto para ganhar uma ajuda muito necessária para uma rolagem especialmente difícil. Trunfo só se recupera no início de cada sessão de jogo, então gaste-o com sabedoria."
+      fullText: "Reserva especial de sorte e iniciativa narrativa. Pode ser gasto antes da rolagem (+1 dado e acertos em 4+) ou depois para re-rolar falhas; recupera-se no início da sessão."
     },
     {
       key: "ess",
@@ -215,7 +218,7 @@
       short: "ESS",
       readOnly: true,
       description: "Medida da meta-humanidade restante (6.00 base).",
-      fullText: "Num mundo tecnológico dominado pela necessidade de ter mais velocidade e força para sobreviver, muita gente voluntariamente arranca pedaços da sua meta-humanidade para ficar um passo à frente da bala com seu nome. Essência é uma medida de quanto de meta-humanidade resta num personagem."
+      fullText: "Representa a integridade biológica do personagem (base 6.00). Implantes cibernéticos e biológicos reduzem a Essência e penalizam testes mágicos e de cura."
     }
   ];
 
@@ -292,9 +295,6 @@
     if (!char.character || typeof char.character !== "object") {
       char.character = {};
     }
-    // Limpa apenas o mock de template legado "Kage"
-    if (char.character.alias === "Kage") char.character.alias = "";
-    if (char.character.name === "Kage") char.character.name = "";
 
     if (!Array.isArray(char.skills)) {
       char.skills = [];
@@ -387,9 +387,25 @@
     { name: "Granada de Fragmentação", category: "Arma de Projéteis", damage: "12F", range: "Perto OK*, Afastado OK*, Distante —", notes: "Explosivo de fragmentação em área" }
   ];
 
+  // Valida e gera identificadores UUID compatíveis com PostgreSQL
+  function isValidUuid(value) {
+    return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.trim());
+  }
+
+  function generateCharacterUuid() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
   // Cria uma nova ficha em branco
   function createDefaultCharacter(customAlias = "") {
-    const charId = `char_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const charId = generateCharacterUuid();
     const initialName = customAlias || "";
     return {
       id: charId,
@@ -455,10 +471,13 @@
     };
   }
 
+  // <AUTO-GENERATED:LEGAL:START>
+  const APP_VERSION = "1.0.0";
   const APP_AUTHOR = "Pedro Moreira de Souza";
   const APP_COPYRIGHT = "© 2026 Pedro Moreira de Souza. Direitos reservados aos respectivos titulares.";
-  const LICENSE_TEXT = "# Licença de Uso e Informações de Autoria\n\n**Projeto:** Terminal Clandestino de Gerenciamento de Runner (Shadowrun: Anarchy — Gerenciador de Fichas)  \n**Autor dos Materiais Originais:** Pedro Moreira de Souza  \n**Ano:** 2026  \n\n---\n\n## 1. Contexto e Finalidade\n\nEste aplicativo foi desenvolvido de forma independente como uma ferramenta pessoal e recreativa para auxiliar no gerenciamento de fichas de personagens e na rolagem de dados durante sessões privadas de RPG entre amigos, utilizando as regras de *Shadowrun: Anarchy*.\n\nO projeto não tem finalidade comercial, publicitária ou de distribuição pública neste momento.\n\n---\n\n## 2. Autoria e Materiais Originais\n\nSão de autoria e titularidade de **Pedro Moreira de Souza** os materiais originais que ele efetivamente desenvolveu neste projeto, compreendendo:\n- O código-fonte original da aplicação (arquivos HTML, CSS, JavaScript e scripts de suporte);\n- A arquitetura, estrutura dos módulos e lógica de funcionamento da ficha;\n- O design de interface, elementos visuais originais e estilos do terminal;\n- A documentação e os textos explicativos redigidos pelo autor.\n\n---\n\n## 3. Condições de Uso (Uso Privado entre Amigos)\n\n- **Permissão de uso pessoal:** O aplicativo pode ser utilizado livremente para fins pessoais e não comerciais por mim e pelos participantes das nossas partidas de RPG, incluindo criação, preenchimento, edição, importação e exportação de fichas.\n- **Propriedade dos dados:** As fichas, anotações e arquivos (JSON ou PDF) gerados durante o uso pertencem aos seus respectivos criadores e jogadores.\n- **Distribuição restrita:** Como se trata de um projeto de uso privado, é vedada a comercialização, venda, cobrança por acesso ou redistribuição pública do código-fonte ou dos executáveis sem autorização prévia do autor.\n- **Créditos:** Os avisos de autoria originais devem ser preservados.\n\n---\n\n## 4. Direitos de Terceiros e Marcas\n\n- **Shadowrun:** O autor não é proprietário e não reivindica direitos sobre o nome *Shadowrun*, *Shadowrun: Anarchy*, regras oficiais, livros, ilustrações ou o universo ficcional do jogo, que pertencem aos seus respectivos titulares (como The Topps Company, Inc. e Catalyst Game Labs). O uso de termos do jogo ocorre unicamente para compatibilidade com as regras nas sessões de RPG.\n- **Componentes e Fontes:** As fontes tipográficas locais e as ferramentas de desenvolvimento utilizadas no projeto pertencem aos seus respectivos autores e continuam regidas por suas licenças originais, detalhadas no arquivo `THIRD-PARTY-NOTICES.md`.\n\n---\n\n## 5. Eventual Publicação Futura\n\nCaso o projeto venha a ser disponibilizado publicamente, compartilhado amplamente ou integrado a um portfólio profissional no futuro, este documento e as atribuições de terceiros serão revistos para assegurar a conformidade com o novo cenário de divulgação.\n\n---\n\n## 6. Isenção Simples de Responsabilidade\n\nO aplicativo é fornecido \"no estado em que se encontra\" (*as is*), para uso recreativo. O autor empenhou-se na estabilidade do sistema, mas não garante funcionamento livre de imprevistos. Recomenda-se aos jogadores manterem cópias de suas fichas por meio das opções de exportação e backup do próprio sistema.\n";
-  const THIRD_PARTY_NOTICES_TEXT = "# Avisos de Terceiros e Componentes de Código Aberto\n\nEste documento relaciona os avisos de atribuição, marcas e licenças de componentes de terceiros utilizados no projeto **Terminal Clandestino de Gerenciamento de Runner** (Shadowrun: Anarchy — Gerenciador de Fichas).\n\n---\n\n## 1. Referências ao Universo Shadowrun\n\n- **Shadowrun** e **Shadowrun: Anarchy** são marcas e propriedades intelectuais pertencentes aos seus respectivos detentores (como The Topps Company, Inc. e Catalyst Game Labs).\n- Este projeto é uma ferramenta amadora, complementar e independente, desenvolvida sem fins lucrativos ou comerciais, destinada ao uso pessoal em partidas privadas de RPG entre amigos.\n- O projeto não possui afiliação, patrocínio ou endosso por parte dos titulares oficiais da franquia. O uso de nomes de atributos, perícias e termos do sistema tem finalidade puramente referencial para viabilizar as fichas de jogo.\n\n---\n\n## 2. Fontes Tipográficas Locais (SIL Open Font License 1.1)\n\nO aplicativo utiliza as seguintes famílias tipográficas armazenadas localmente para permitir o funcionamento offline. Todas são distribuídas sob a **SIL Open Font License, Version 1.1 (OFL)**:\n\n- **Chakra Petch:** Copyright (c) 2018 Cadson Demak (https://github.com/cadsondemak/chakra-petch)\n- **JetBrains Mono:** Copyright (c) 2020 JetBrains s.r.o. (https://github.com/JetBrains/JetBrainsMono)\n- **Rajdhani:** Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)\n- **Share Tech Mono:** Copyright (c) 2012 Carrois Type Design / Ralph du Carrois\n- **Space Grotesk:** Copyright (c) 2020 Florian Karsten (https://github.com/floriankarsten/space-grotesk)\n\n### Texto da Licença SIL Open Font License, Version 1.1\n\n```text\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded, \nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may include\nsource files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless prominent written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n```\n\n---\n\n## 3. Ferramentas da Versão Desktop (Licença MIT)\n\nPara a compilação e execução da versão desktop para Windows, o projeto utiliza dependências de desenvolvimento regidas pela **Licença MIT**:\n\n- **Electron:** Copyright (c) Electron contributors / OpenJS Foundation (https://github.com/electron/electron)\n- **electron-builder:** Copyright (c) electron-builder contributors (https://github.com/electron-userland/electron-builder)\n\nO runtime empacotado pelo Electron também integra projetos de código aberto como Chromium, Node.js e V8, sob suas respectivas licenças livres (como BSD e MIT).\n\n### Texto da Licença MIT\n\n```text\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n```\n";
+  const LICENSE_TEXT = "# Licença de Uso e Informações de Autoria\n\n**Projeto:** Terminal de Gerenciamento de Runner (*Shadowrun: Anarchy* — Gerenciador de Fichas)  \n**Autor dos Materiais Originais:** Pedro Moreira de Souza  \n**Ano:** 2026  \n\n---\n\n## 1. Titularidade e Objeto\n\nO código-fonte original, a arquitetura da aplicação, os scripts de construção e empacotamento, os estilos visuais e os textos redigidos pelo autor são de propriedade intelectual exclusiva de **Pedro Moreira de Souza**, protegidos pela legislação brasileira aplicável (incluindo a Lei nº 9.609/1998 e a Lei nº 9.610/1998) e tratados internacionais pertinentes.\n\n---\n\n## 2. Permissões de Uso (Uso Pessoal e Não Comercial)\n\nSão permitidos gratuitamente, para fins estritamente pessoais, recreativos e de estudo:\n\n- **Uso da aplicação:** executar, criar, editar, importar, exportar e imprimir fichas de personagens em sessões de RPG entre amigos ou solo (versão web e desktop);\n- **Consulta e estudo do código:** visualizar e executar localmente o código-fonte disponibilizado no repositório público para fins de aprendizado ou uso pessoal;\n- **Propriedade dos dados do usuário:** todas as fichas, anotações, backups e exportações (arquivos `.json` e `.pdf`) produzidos durante o uso pertencem integralmente aos seus respectivos usuários e jogadores.\n\n---\n\n## 3. Restrições\n\nSem autorização prévia e expressa por escrito do autor, **não é permitido**:\n\n1. Comercializar, vender, alugar, sublicenciar ou cobrar pelo acesso ao aplicativo, ao código-fonte ou a versões derivadas;\n2. Redistribuir publicamente executáveis, instaladores ou pacotes modificados como produto próprio ou de terceiros;\n3. Remover, ocultar ou alterar avisos de autoria, direitos autorais, marca ou referências a licenças de terceiros presentes no aplicativo e em sua documentação.\n\n---\n\n## 4. Propriedade Intelectual de Terceiros e Marcas\n\n- **Shadowrun e Shadowrun: Anarchy:** são marcas registradas e propriedades intelectuais pertencentes aos seus respectivos titulares (**The Topps Company, Inc.** e **Catalyst Game Labs**). Este aplicativo é uma ferramenta independente feita por fã, sem afiliação, patrocínio ou endosso oficial. O uso de nomes de atributos, perícias e termos mecânicos tem finalidade puramente referencial para compatibilidade com fichas de jogo, não incluindo livros, artes oficiais ou material editorial protegido.\n- **Componentes de Terceiros e Fontes:** as fontes tipográficas locais e ferramentas de desenvolvimento integram suas próprias licenças livres (SIL OFL 1.1 e MIT), detalhadas no arquivo `THIRD-PARTY-NOTICES.md`.\n\n---\n\n## 5. Isenção de Garantias e Limitação de Responsabilidade\n\nEste software é fornecido **\"no estado em que se encontra\" (*as is*)**, sem garantias expressas ou implícitas de funcionamento contínuo, adequação a um propósito específico ou ausência de falhas.\n\nNa extensão máxima permitida pela legislação brasileira, o autor não se responsabiliza por eventuais perdas de dados, indisponibilidades ou danos decorrentes do uso ou da impossibilidade de uso do aplicativo. Recomenda-se manter cópias regulares das fichas por meio das funções de exportação e backup do sistema.\n";
+  const THIRD_PARTY_NOTICES_TEXT = "# Avisos de Terceiros e Componentes de Código Aberto\n\nEste documento lista as atribuições, marcas e licenças de componentes de terceiros utilizados no projeto **Terminal de Gerenciamento de Runner** (*Shadowrun: Anarchy* — Gerenciador de Fichas).\n\n---\n\n## 1. Referências ao Universo *Shadowrun*\n\n- **Shadowrun** e **Shadowrun: Anarchy** são marcas registradas e propriedades intelectuais pertencentes aos seus respectivos titulares (**The Topps Company, Inc.** e **Catalyst Game Labs**).\n- Este projeto é uma ferramenta complementar e independente, sem fins lucrativos ou comerciais, criada para apoiar partidas recreativas de RPG.\n- O aplicativo não possui afiliação, patrocínio ou endosso oficial das detentoras da franquia. O uso de nomes de atributos, perícias e termos de regras tem finalidade exclusivamente referencial para estruturar a ficha.\n\n---\n\n## 2. Fontes Tipográficas Locais (SIL Open Font License 1.1)\n\nO aplicativo incorpora localmente as seguintes famílias tipográficas para funcionamento offline, todas regidas pela **SIL Open Font License, Version 1.1 (OFL)**:\n\n- **Chakra Petch:** Copyright (c) 2018 Cadson Demak (https://github.com/cadsondemak/chakra-petch)\n- **JetBrains Mono:** Copyright (c) 2020 JetBrains s.r.o. (https://github.com/JetBrains/JetBrainsMono)\n- **Rajdhani:** Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)\n- **Share Tech Mono:** Copyright (c) 2012 Carrois Type Design / Ralph du Carrois\n- **Space Grotesk:** Copyright (c) 2020 Florian Karsten (https://github.com/floriankarsten/space-grotesk)\n\n### Texto da Licença SIL Open Font License, Version 1.1\n\n```text\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded, \nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may include\nsource files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless prominent written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the fonts or their derivatives.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS\nIN THE FONT SOFTWARE.\n```\n\n---\n\n## 3. Bibliotecas, Ferramentas e Runtime (Licença MIT e BSD)\n\nO projeto utiliza as seguintes bibliotecas e dependências sob **Licença MIT**:\n\n- **@supabase/supabase-js:** Copyright (c) Supabase, Inc. and contributors (https://github.com/supabase/supabase-js) — cliente empacotado localmente para autenticação, banco de dados e sincronização em tempo real.\n- **Electron:** Copyright (c) Electron contributors / OpenJS Foundation (https://github.com/electron/electron)\n- **electron-builder:** Copyright (c) electron-builder contributors (https://github.com/electron-userland/electron-builder)\n\nO executável empacotado pelo Electron também inclui componentes de runtime como Chromium, Node.js e V8, cujas licenças integrais acompanham a distribuição desktop no arquivo `LICENSES.chromium.html` (e `LICENSE.electron.txt`).\n\n### Texto da Licença MIT\n\n```text\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n```\n";
+  // <AUTO-GENERATED:LEGAL:END>
 
   // --- Regras e cálculos ---
   // Regras e cálculos derivados de Shadowrun: Anarchy
@@ -1036,7 +1055,744 @@
 
 
 
-  // --- Persistência local ---
+  // --- Cliente Nuvem (Supabase) ---
+  // Camada de nuvem, autenticação, sincronização, campanhas e rolagens (Supabase)
+
+  let supabaseClient = null;
+  let currentSession = null;
+  let currentUser = null;
+  let currentProfile = null;
+  let authListenersBound = false;
+  const authChangeSubscribers = new Set();
+
+  function isCloudConfigured() {
+    return Boolean(
+      SUPABASE_URL &&
+      SUPABASE_PUBLISHABLE_KEY &&
+      typeof window !== "undefined" &&
+      window.supabase &&
+      typeof window.supabase.createClient === "function"
+    );
+  }
+
+  function getSupabaseClient() {
+    if (supabaseClient) return supabaseClient;
+    if (!isCloudConfigured()) return null;
+
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storageKey: "sra_supabase_auth_v1"
+      },
+      realtime: {
+        params: {
+          eventsPerSecond: 10
+        }
+      }
+    });
+    return supabaseClient;
+  }
+
+  function getCloudAuthState() {
+    return {
+      isConfigured: isCloudConfigured(),
+      isAuthenticated: Boolean(currentUser && currentSession),
+      user: currentUser,
+      profile: currentProfile,
+      session: currentSession,
+      displayName:
+        currentProfile?.display_name ||
+        currentUser?.user_metadata?.display_name ||
+        (currentUser?.email ? currentUser.email.split("@")[0] : "") ||
+        "Runner"
+    };
+  }
+
+  function onCloudAuthChange(cb) {
+    if (typeof cb === "function") {
+      authChangeSubscribers.add(cb);
+    }
+    return () => authChangeSubscribers.delete(cb);
+  }
+
+  function notifyAuthSubscribers(eventName) {
+    const snapshot = getCloudAuthState();
+    for (const cb of authChangeSubscribers) {
+      try {
+        cb(snapshot, eventName);
+      } catch (err) {
+        console.error("[CloudAuth] Subscriber error:", err);
+      }
+    }
+  }
+
+  async function ensureCloudProfile(optionalDisplayName = null) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) return null;
+    try {
+      const { data, error } = await sb.rpc("ensure_my_profile", {
+        p_display_name: optionalDisplayName
+      });
+      if (error) {
+        console.warn("[CloudAuth] ensure_my_profile warning:", error.message);
+        return currentProfile;
+      }
+      if (data) currentProfile = data;
+      return currentProfile;
+    } catch (err) {
+      console.warn("[CloudAuth] Failed to ensure profile:", err);
+      return currentProfile;
+    }
+  }
+
+  async function initCloudAuth() {
+    const sb = getSupabaseClient();
+    if (!sb) {
+      return getCloudAuthState();
+    }
+
+    if (!authListenersBound) {
+      authListenersBound = true;
+      sb.auth.onAuthStateChange(async (event, session) => {
+        const prevUserId = currentUser?.id || null;
+        currentSession = session || null;
+        currentUser = session?.user || null;
+
+        if (!currentUser) {
+          currentProfile = null;
+          if (prevUserId || event === "SIGNED_OUT") {
+            notifyAuthSubscribers(event);
+          }
+          return;
+        }
+
+        if (prevUserId !== currentUser.id) {
+          await ensureCloudProfile(currentUser.user_metadata?.display_name || null);
+          notifyAuthSubscribers(event);
+        } else if (event === "USER_UPDATED") {
+          await ensureCloudProfile(currentUser.user_metadata?.display_name || null);
+          notifyAuthSubscribers(event);
+        }
+      });
+    }
+
+    try {
+      const { data, error } = await sb.auth.getSession();
+      if (error) {
+        console.warn("[CloudAuth] getSession error:", error.message);
+      }
+      currentSession = data?.session || null;
+      currentUser = currentSession?.user || null;
+      if (currentUser) {
+        await ensureCloudProfile(currentUser.user_metadata?.display_name || null);
+      } else {
+        currentProfile = null;
+      }
+    } catch (err) {
+      console.warn("[CloudAuth] init session failed:", err);
+    }
+
+    return getCloudAuthState();
+  }
+
+  async function signInCloud(email, password) {
+    const sb = getSupabaseClient();
+    if (!sb) throw new Error("Serviço de nuvem indisponível no momento.");
+
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: String(email || "").trim(),
+      password: String(password || "")
+    });
+    if (error) throw error;
+
+    currentSession = data.session;
+    currentUser = data.user;
+    await ensureCloudProfile(null);
+    notifyAuthSubscribers("SIGNED_IN");
+    return getCloudAuthState();
+  }
+
+  async function signUpCloud(email, password, displayName) {
+    const sb = getSupabaseClient();
+    if (!sb) throw new Error("Serviço de nuvem indisponível no momento.");
+
+    const cleanName = String(displayName || "").trim() || String(email || "").split("@")[0] || "Runner";
+    const emailRedirectTo =
+      typeof window !== "undefined" && window.location?.protocol?.startsWith("http")
+        ? window.location.origin + window.location.pathname
+        : APP_WEB_URL;
+
+    const { data, error } = await sb.auth.signUp({
+      email: String(email || "").trim(),
+      password: String(password || ""),
+      options: {
+        data: { display_name: cleanName },
+        emailRedirectTo
+      }
+    });
+    if (error) throw error;
+
+    const needsEmailConfirmation = !data.session;
+    if (data.session && data.user) {
+      currentSession = data.session;
+      currentUser = data.user;
+      await ensureCloudProfile(cleanName);
+      notifyAuthSubscribers("SIGNED_IN");
+    }
+
+    return {
+      needsEmailConfirmation,
+      user: data.user,
+      state: getCloudAuthState()
+    };
+  }
+
+  async function sendCloudPasswordReset(email) {
+    const sb = getSupabaseClient();
+    if (!sb) throw new Error("Serviço de nuvem indisponível no momento.");
+
+    const redirectTo =
+      typeof window !== "undefined" && window.location?.protocol?.startsWith("http")
+        ? window.location.origin + window.location.pathname
+        : APP_WEB_URL;
+
+    const { error } = await sb.auth.resetPasswordForEmail(String(email || "").trim(), {
+      redirectTo
+    });
+    if (error) throw error;
+    return true;
+  }
+
+  async function signOutCloud() {
+    const sb = getSupabaseClient();
+    currentSession = null;
+    currentUser = null;
+    currentProfile = null;
+    if (sb) {
+      try {
+        await sb.auth.signOut();
+      } catch (err) {
+        console.warn("[CloudAuth] signOut warning:", err);
+      }
+    }
+    notifyAuthSubscribers("SIGNED_OUT");
+  }
+
+  async function updateCloudDisplayName(newName) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Faça login para atualizar seu apelido.");
+    const profile = await ensureCloudProfile(newName);
+    notifyAuthSubscribers("PROFILE_UPDATED");
+    return profile;
+  }
+
+  // Converte uma ficha local em payload SQL garantindo UUID válido
+  function prepareCharacterForCloud(charData, legacyIdOverride = null) {
+    const clone = JSON.parse(JSON.stringify(charData || {}));
+    let uuid = clone.id;
+    let legacyId = legacyIdOverride || clone._legacyId || null;
+
+    if (!isValidUuid(uuid)) {
+      if (!legacyId && typeof uuid === "string" && uuid.trim()) {
+        legacyId = uuid.trim();
+      }
+      uuid = generateCharacterUuid();
+      clone.id = uuid;
+    }
+    delete clone._legacyId;
+
+    const nowIso = new Date().toISOString();
+    if (!clone.createdAt) clone.createdAt = nowIso;
+    clone.updatedAt = clone.updatedAt || nowIso;
+
+    return {
+      id: uuid,
+      local_legacy_id: legacyId || null,
+      name: String(clone.character?.name || ""),
+      alias: String(clone.character?.alias || ""),
+      metatype: String(clone.character?.metatype || "Human"),
+      archetype: String(clone.character?.archetype || ""),
+      sheet_data: clone,
+      schema_version: Number(clone.version) || 1
+    };
+  }
+
+  function hydrateCloudCharacterRow(row) {
+    if (!row || typeof row !== "object") return null;
+    const base = row.sheet_data && typeof row.sheet_data === "object"
+      ? JSON.parse(JSON.stringify(row.sheet_data))
+      : {};
+    base.id = row.id;
+    if (row.updated_at) base.updatedAt = row.updated_at;
+    if (row.created_at && !base.createdAt) base.createdAt = row.created_at;
+    if (row.owner_id) base._ownerId = row.owner_id;
+    return normalizeCharacterSkills(base);
+  }
+
+  async function fetchCloudCharacters() {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) return [];
+
+    const { data, error } = await sb
+      .from("characters")
+      .select("id, owner_id, local_legacy_id, name, alias, metatype, archetype, sheet_data, schema_version, created_at, updated_at")
+      .eq("owner_id", currentUser.id)
+      .order("updated_at", { ascending: false });
+
+    if (error) throw error;
+    return (data || []).map(hydrateCloudCharacterRow).filter(Boolean);
+  }
+
+  async function upsertCloudCharacter(charData, options = {}) {
+    const { keepalive = false, isGmEdit = false } = options;
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser || !currentSession) {
+      return { success: false, offline: true };
+    }
+
+    if (isGmEdit) {
+      const cleanClone = JSON.parse(JSON.stringify(charData));
+      delete cleanClone._ownerId;
+      const gmPayload = {
+        name: String(cleanClone.character?.name || ""),
+        alias: String(cleanClone.character?.alias || ""),
+        metatype: String(cleanClone.character?.metatype || "Human"),
+        archetype: String(cleanClone.character?.archetype || ""),
+        sheet_data: cleanClone,
+        schema_version: Number(cleanClone.version) || 1
+      };
+
+      if (keepalive && typeof fetch === "function") {
+        try {
+          await fetch(`${SUPABASE_URL}/rest/v1/characters?id=eq.${encodeURIComponent(charData.id)}`, {
+            method: "PATCH",
+            keepalive: true,
+            headers: {
+              apikey: SUPABASE_PUBLISHABLE_KEY,
+              Authorization: `Bearer ${currentSession.access_token}`,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify(gmPayload)
+          });
+          return { success: true };
+        } catch (err) {
+          return { success: false, error: err.message };
+        }
+      }
+
+      const { data, error } = await sb
+        .from("characters")
+        .update(gmPayload)
+        .eq("id", charData.id)
+        .select("id, updated_at")
+        .single();
+
+      if (error) return { success: false, error: error.message };
+      return { success: true, updatedAt: data?.updated_at };
+    }
+
+    const cleanClone = JSON.parse(JSON.stringify(charData));
+    delete cleanClone._ownerId;
+    const prepared = prepareCharacterForCloud(cleanClone);
+    const rowPayload = {
+      id: prepared.id,
+      owner_id: currentUser.id,
+      name: prepared.name,
+      alias: prepared.alias,
+      metatype: prepared.metatype,
+      archetype: prepared.archetype,
+      sheet_data: prepared.sheet_data,
+      schema_version: prepared.schema_version
+    };
+    if (prepared.local_legacy_id) {
+      rowPayload.local_legacy_id = prepared.local_legacy_id;
+    }
+
+    if (keepalive && typeof fetch === "function") {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/characters?on_conflict=id`, {
+          method: "POST",
+          keepalive: true,
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${currentSession.access_token}`,
+            "Content-Type": "application/json",
+            Prefer: "resolution=merge-duplicates,return=minimal"
+          },
+          body: JSON.stringify(rowPayload)
+        });
+        return { success: true, id: prepared.id };
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
+    }
+
+    const { data, error } = await sb
+      .from("characters")
+      .upsert(rowPayload, { onConflict: "id" })
+      .select("id, updated_at")
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, id: data?.id || prepared.id, updatedAt: data?.updated_at };
+  }
+
+  async function deleteCloudCharacter(charId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser || !isValidUuid(charId)) return { success: false };
+
+    const { error } = await sb
+      .from("characters")
+      .delete()
+      .eq("id", charId)
+      .eq("owner_id", currentUser.id);
+
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  }
+
+  async function migrateLegacyLocalCharacters(localChars = []) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser || !Array.isArray(localChars) || localChars.length === 0) {
+      return [];
+    }
+
+    const migrated = [];
+    for (const item of localChars) {
+      const clone = JSON.parse(JSON.stringify(item));
+      const legacyId = isValidUuid(clone.id) ? null : String(clone.id || "");
+      const prepared = prepareCharacterForCloud(clone, legacyId);
+
+      const insertRow = {
+        id: prepared.id,
+        owner_id: currentUser.id,
+        local_legacy_id: prepared.local_legacy_id,
+        name: prepared.name,
+        alias: prepared.alias,
+        metatype: prepared.metatype,
+        archetype: prepared.archetype,
+        sheet_data: prepared.sheet_data,
+        schema_version: prepared.schema_version
+      };
+
+      const onConflict = prepared.local_legacy_id ? "owner_id,local_legacy_id" : "id";
+      const { data, error } = await sb
+        .from("characters")
+        .upsert(insertRow, { onConflict })
+        .select("id, owner_id, sheet_data, created_at, updated_at")
+        .single();
+
+      if (!error && data) {
+        migrated.push(hydrateCloudCharacterRow(data));
+      }
+    }
+    return migrated.filter(Boolean);
+  }
+
+  // API de Campanhas e Visão do Mestre
+  async function createCloudCampaign(name, description = "") {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Faça login para criar uma campanha.");
+    const { data, error } = await sb.rpc("create_campaign", {
+      p_name: name,
+      p_description: description
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function fetchMyCampaigns() {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) return [];
+    const { data, error } = await sb.rpc("get_my_campaigns");
+    if (error) throw error;
+    return Array.isArray(data) ? data : [];
+  }
+
+  async function regenerateCloudCampaignInvite(campaignId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Login necessário.");
+    const { data, error } = await sb.rpc("regenerate_campaign_invite", {
+      p_campaign_id: campaignId
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function lookupCloudCampaignInvite(inviteCode) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Faça login para visualizar este convite.");
+    const { data, error } = await sb.rpc("lookup_campaign_invite", {
+      p_invite_code: inviteCode
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? (data[0] || null) : data;
+  }
+
+  async function joinCloudCampaignByCode(inviteCode, characterId = null) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Faça login para entrar na campanha.");
+    const validCharId = isValidUuid(characterId) ? characterId : null;
+    const { data, error } = await sb.rpc("join_campaign_by_code", {
+      p_invite_code: inviteCode,
+      p_character_id: validCharId
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? (data[0] || null) : data;
+  }
+
+  async function updateCloudMemberCharacter(campaignId, characterId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Login necessário.");
+    const validCharId = isValidUuid(characterId) ? characterId : null;
+    const { error } = await sb
+      .from("campaign_members")
+      .update({ character_id: validCharId })
+      .eq("campaign_id", campaignId)
+      .eq("user_id", currentUser.id);
+    if (error) throw error;
+    return true;
+  }
+
+  async function leaveCloudCampaign(campaignId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Login necessário.");
+    const { error } = await sb
+      .from("campaign_members")
+      .delete()
+      .eq("campaign_id", campaignId)
+      .eq("user_id", currentUser.id)
+      .eq("role", "player");
+    if (error) throw error;
+    return true;
+  }
+
+  async function removeCloudCampaignPlayer(campaignId, memberUserId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Login necessário.");
+    const { error } = await sb
+      .from("campaign_members")
+      .delete()
+      .eq("campaign_id", campaignId)
+      .eq("user_id", memberUserId);
+    if (error) throw error;
+    return true;
+  }
+
+  async function deleteCloudCampaign(campaignId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) throw new Error("Login necessário.");
+    const { error } = await sb
+      .from("campaigns")
+      .delete()
+      .eq("id", campaignId)
+      .eq("gm_id", currentUser.id);
+    if (error) throw error;
+    return true;
+  }
+
+  async function fetchCampaignGmRoster(campaignId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser || !isValidUuid(campaignId)) return [];
+    const { data, error } = await sb.rpc("get_campaign_gm_roster", {
+      p_campaign_id: campaignId
+    });
+    if (error) throw error;
+    return (Array.isArray(data) ? data : []).map((item) => {
+      let hydrated = null;
+      if (item.character_id && item.sheet_data) {
+        hydrated = hydrateCloudCharacterRow({
+          id: item.character_id,
+          sheet_data: item.sheet_data,
+          updated_at: item.character_updated_at
+        });
+      }
+      return {
+        memberId: item.member_id,
+        userId: item.user_id,
+        playerName: item.player_name,
+        role: item.role,
+        characterId: item.character_id,
+        characterName: item.character_name || "",
+        characterAlias: item.character_alias || "",
+        updatedAt: item.character_updated_at,
+        joinedAt: item.joined_at,
+        character: hydrated
+      };
+    });
+  }
+
+  // Rolagens de dados no servidor (Postgres RPC)
+  function mapServerRollToLocal(row) {
+    if (!row) return null;
+    const dice = Array.isArray(row.dice_json) ? row.dice_json : [];
+    const glitchStatus = row.glitch_status || "none";
+    return {
+      id: row.id,
+      campaignId: row.campaign_id,
+      userId: row.user_id,
+      characterId: row.character_id,
+      rollerName: row.roller_name,
+      characterAlias: row.character_alias,
+      rollTitle: row.roll_title,
+      specName: row.spec_name,
+      specUsed: Boolean(row.spec_used),
+      isEdgeReroll: Boolean(row.is_edge_reroll),
+      isGmSecret: Boolean(row.is_gm_secret),
+      poolSize: row.pool_size,
+      originalPool: row.original_pool,
+      dice,
+      hits: row.hits,
+      onesCount: row.ones_count,
+      glitchStatus,
+      isGlitch: glitchStatus === "glitch",
+      isAnarchyGlitch: row.use_anarchy_die && glitchStatus === "glitch",
+      isAnarchyExploit: row.use_anarchy_die && glitchStatus === "exploit",
+      useAnarchyDie: Boolean(row.use_anarchy_die),
+      useEdgePreRoll: Boolean(row.use_edge_pre_roll),
+      createdAt: row.created_at,
+      timestamp: row.created_at ? new Date(row.created_at).toLocaleTimeString() : new Date().toLocaleTimeString(),
+      isServerVerified: true
+    };
+  }
+
+  async function performServerDiceRoll(params = {}) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) return null;
+
+    const { data, error } = await sb.rpc("perform_dice_roll", {
+      p_pool_size: Math.max(1, Math.min(60, Math.floor(params.poolSize || 1))),
+      p_roll_title: String(params.rollTitle || "Rolagem D6").slice(0, 120),
+      p_character_id: isValidUuid(params.characterId) ? params.characterId : null,
+      p_campaign_id: isValidUuid(params.campaignId) ? params.campaignId : null,
+      p_spec_name: String(params.specName || "").slice(0, 80),
+      p_spec_used: Boolean(params.specUsed),
+      p_use_anarchy_die: params.useAnarchyDie !== false,
+      p_use_edge_pre_roll: Boolean(params.useEdgePreRoll),
+      p_is_gm_secret: Boolean(params.isGmSecret)
+    });
+
+    if (error) throw error;
+    return mapServerRollToLocal(data);
+  }
+
+  async function rerollServerDiceWithEdge(parentRollId) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser || !isValidUuid(parentRollId)) return null;
+
+    const { data, error } = await sb.rpc("reroll_dice_with_edge", {
+      p_parent_roll_id: parentRollId
+    });
+    if (error) throw error;
+    return mapServerRollToLocal(data);
+  }
+
+  async function fetchCampaignDiceRolls(campaignId, limit = 40) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser || !isValidUuid(campaignId)) return [];
+
+    const { data, error } = await sb
+      .from("dice_rolls")
+      .select("*")
+      .eq("campaign_id", campaignId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    if (error) throw error;
+    return (data || []).map(mapServerRollToLocal).filter(Boolean);
+  }
+
+  // Canais Realtime
+  function subscribeCampaignRealtime(campaignId, handlers = {}) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser || !isValidUuid(campaignId)) return null;
+
+    const channel = sb
+      .channel(`sra-campaign-${campaignId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "dice_rolls",
+          filter: `campaign_id=eq.${campaignId}`
+        },
+        (payload) => {
+          if (typeof handlers.onDiceRoll === "function" && payload?.new) {
+            handlers.onDiceRoll(mapServerRollToLocal(payload.new));
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "campaign_members",
+          filter: `campaign_id=eq.${campaignId}`
+        },
+        (payload) => {
+          if (typeof handlers.onMemberChange === "function") {
+            handlers.onMemberChange(payload);
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "characters"
+        },
+        (payload) => {
+          if (typeof handlers.onCharacterUpdate === "function" && payload?.new) {
+            handlers.onCharacterUpdate(hydrateCloudCharacterRow(payload.new));
+          }
+        }
+      )
+      .subscribe();
+
+    return channel;
+  }
+
+  function subscribeUserCharactersRealtime(onCharacterUpdate) {
+    const sb = getSupabaseClient();
+    if (!sb || !currentUser) return null;
+
+    const channel = sb
+      .channel(`sra-owner-chars-${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "characters",
+          filter: `owner_id=eq.${currentUser.id}`
+        },
+        (payload) => {
+          if (typeof onCharacterUpdate === "function" && payload?.new) {
+            onCharacterUpdate(hydrateCloudCharacterRow(payload.new));
+          }
+        }
+      )
+      .subscribe();
+
+    return channel;
+  }
+
+  function unsubscribeRealtimeChannel(channel) {
+    const sb = getSupabaseClient();
+    if (sb && channel) {
+      try {
+        sb.removeChannel(channel);
+      } catch {}
+    }
+  }
+
+  // --- Persistência local e nuvem ---
   // Gerenciamento de salvamento local e lista de fichas no navegador e desktop (%APPDATA%)
 
   // Helper para detectar ambiente desktop seguro (Electron)
@@ -1057,11 +1813,145 @@
     }
   }
 
-  // Cache local em memória sincronizado com %APPDATA%
+  // Cache local em memória sincronizado com %APPDATA% ou sessão na nuvem
   let desktopRosterCache = null;
+  let cloudSessionUserId = null;
+  let cloudSessionRoster = null;
+
+  function isCloudSessionActive() {
+    return Boolean(cloudSessionUserId && Array.isArray(cloudSessionRoster));
+  }
+
+  function getCloudCacheKey(userId) {
+    return `sra_cloud_cache_${userId}`;
+  }
+
+  function getCloudActiveIdKey(userId) {
+    return `sra_cloud_active_${userId}`;
+  }
+
+  function getCachedCloudRoster(userId) {
+    if (!userId) return [];
+    try {
+      const raw = localStorage.getItem(getCloudCacheKey(userId));
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.map(c => normalizeCharacterSkills(c)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function setCloudRosterSession(userId, roster) {
+    cloudSessionUserId = userId || null;
+    if (!cloudSessionUserId) {
+      cloudSessionRoster = null;
+      return [];
+    }
+
+    let normalized = Array.isArray(roster) ? deepClone(roster).map(c => normalizeCharacterSkills(c)) : [];
+    if (normalized.length === 0) {
+      normalized = [createDefaultCharacter("Novo Runner")];
+    }
+    cloudSessionRoster = normalized;
+
+    try {
+      localStorage.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
+      const preferredActive = localStorage.getItem(getCloudActiveIdKey(cloudSessionUserId));
+      if (preferredActive && cloudSessionRoster.some(c => c.id === preferredActive)) {
+        currentActiveId = preferredActive;
+      } else {
+        currentActiveId = cloudSessionRoster[0].id;
+        localStorage.setItem(getCloudActiveIdKey(cloudSessionUserId), currentActiveId);
+      }
+    } catch {
+      currentActiveId = cloudSessionRoster[0]?.id || null;
+    }
+
+    return deepClone(cloudSessionRoster);
+  }
+
+  function clearCloudRosterSession() {
+    cloudSessionUserId = null;
+    cloudSessionRoster = null;
+    currentActiveId = null;
+  }
+
+  function characterHasMeaningfulContent(charData) {
+    if (!charData || typeof charData !== "object") return false;
+    const c = charData.character || {};
+    if ((c.alias || "").trim() || (c.name || "").trim() || (c.archetype || "").trim()) return true;
+    if ((c.karma || 0) > 0 || (c.totalKarma || 0) > 0 || (c.nuyen || 0) > 0 || (c.plotPoints || 0) > 0) return true;
+    if (Array.isArray(charData.skills) && charData.skills.length > 0) return true;
+    if (Array.isArray(charData.weapons) && charData.weapons.length > 0) return true;
+    if (Array.isArray(charData.shadowAmps) && charData.shadowAmps.length > 0) return true;
+    if (Array.isArray(charData.vehicles) && charData.vehicles.length > 0) return true;
+    if (Array.isArray(charData.contacts) && charData.contacts.length > 0) return true;
+    if (Array.isArray(charData.gear) && charData.gear.length > 0) return true;
+    if (Array.isArray(charData.cues) && charData.cues.some(x => String(x || "").trim())) return true;
+    if (Array.isArray(charData.dispositions) && charData.dispositions.some(x => String(x || "").trim())) return true;
+    if (Array.isArray(charData.qualities) && charData.qualities.some(q => (q?.name || "").trim() || (q?.effect || "").trim())) return true;
+    if ((charData.notes || "").trim()) return true;
+    return false;
+  }
+
+  function getUnmigratedGuestCharacters(userId) {
+    if (!userId) return [];
+    try {
+      if (localStorage.getItem(`sra_guest_migrated_${userId}`) === "done") {
+        return [];
+      }
+      let rawList = [];
+      const electron = getElectronAPI();
+      if (electron && Array.isArray(electron.initialState?.roster) && electron.initialState.roster.length > 0) {
+        rawList = deepClone(electron.initialState.roster);
+      } else {
+        const raw = localStorage.getItem(STORAGE_ROSTER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) rawList = parsed;
+        }
+      }
+      return rawList.map(c => normalizeCharacterSkills(c)).filter(characterHasMeaningfulContent);
+    } catch {
+      return [];
+    }
+  }
+
+  function markGuestMigrationHandled(userId) {
+    if (!userId) return;
+    try {
+      localStorage.setItem(`sra_guest_migrated_${userId}`, "done");
+    } catch {}
+  }
+
+  // Atualiza o cache em memória a partir do disco no Desktop (ex: após restaurar backup)
+  async function reloadRosterFromDesktop() {
+    const electron = getElectronAPI();
+    if (!electron || typeof electron.loadRoster !== "function") return null;
+    try {
+      const freshRoster = await electron.loadRoster();
+      if (Array.isArray(freshRoster) && freshRoster.length > 0) {
+        desktopRosterCache = deepClone(freshRoster).map(c => normalizeCharacterSkills(c));
+        currentActiveId = desktopRosterCache[0].id;
+        try {
+          localStorage.setItem(STORAGE_ROSTER_KEY, JSON.stringify(desktopRosterCache));
+          localStorage.setItem(STORAGE_ACTIVE_ID_KEY, currentActiveId);
+        } catch {}
+        return desktopRosterCache;
+      }
+    } catch (err) {
+      console.error("[Storage] Failed to reload roster from desktop:", err);
+    }
+    return null;
+  }
 
   // Carrega todas as fichas salvas
   function loadRoster() {
+    if (isCloudSessionActive()) {
+      return deepClone(cloudSessionRoster).map(c => normalizeCharacterSkills(c));
+    }
+
     const electron = getElectronAPI();
 
     // Se estiver no Desktop Windows (Electron)
@@ -1144,19 +2034,29 @@
     }
   }
 
-  // Salva a lista completa de personagens no armazenamento local
-  function saveRoster(roster) {
+  // Salva a lista completa de personagens no armazenamento local ou cache de nuvem
+  function saveRoster(roster, options = {}) {
+    const { skipElectron = false } = options;
     try {
       if (!Array.isArray(roster)) {
         throw new Error("Invalid roster array provided to saveRoster.");
       }
+
+      if (isCloudSessionActive()) {
+        cloudSessionRoster = deepClone(roster);
+        try {
+          localStorage.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
+        } catch {}
+        return true;
+      }
+
       desktopRosterCache = roster;
       try {
         localStorage.setItem(STORAGE_ROSTER_KEY, JSON.stringify(roster));
       } catch {}
 
       const electron = getElectronAPI();
-      if (electron) {
+      if (electron && !skipElectron) {
         electron.saveRoster(roster).catch(err => {
           console.error("[Storage] Native saveRoster failed:", err);
         });
@@ -1174,6 +2074,17 @@
   // Retorna o ID da ficha ativa no momento
   function getActiveCharacterId() {
     if (currentActiveId) return currentActiveId;
+    if (isCloudSessionActive()) {
+      try {
+        const storedCloudId = localStorage.getItem(getCloudActiveIdKey(cloudSessionUserId));
+        if (storedCloudId && cloudSessionRoster.some(c => c.id === storedCloudId)) {
+          currentActiveId = storedCloudId;
+          return storedCloudId;
+        }
+      } catch {}
+      currentActiveId = cloudSessionRoster[0]?.id || null;
+      return currentActiveId;
+    }
     const electron = getElectronAPI();
     if (electron && electron.initialState && electron.initialState.activeId) {
       currentActiveId = electron.initialState.activeId;
@@ -1203,6 +2114,10 @@
     try {
       if (id) {
         currentActiveId = id;
+        if (isCloudSessionActive()) {
+          localStorage.setItem(getCloudActiveIdKey(cloudSessionUserId), id);
+          return;
+        }
         localStorage.setItem(STORAGE_ACTIVE_ID_KEY, id);
         const electron = getElectronAPI();
         if (electron) {
@@ -1233,14 +2148,15 @@
   }
 
   // Salva os dados da ficha atual no roster
-  function saveCharacter(charData) {
+  function saveCharacter(charData, options = {}) {
+    const { sync = false } = options;
     try {
       if (!charData || typeof charData !== "object") {
         throw new Error("Invalid character object provided to saveCharacter.");
       }
 
       if (!charData.id) {
-        charData.id = `char_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        charData.id = generateCharacterUuid();
       }
 
       charData.updatedAt = new Date().toISOString();
@@ -1253,8 +2169,12 @@
         roster.push(charData);
       }
 
-      saveRoster(roster);
+      saveRoster(roster, { skipElectron: sync });
       setActiveCharacterId(charData.id);
+
+      if (isCloudSessionActive()) {
+        return { success: true, timestamp: charData.updatedAt };
+      }
 
       // Salva também na chave legada por compatibilidade
       try {
@@ -1263,9 +2183,16 @@
 
       const electron = getElectronAPI();
       if (electron) {
-        electron.saveCharacter(charData).catch(err => {
-          console.error("[Storage] Native saveCharacter error:", err);
-        });
+        if (sync && typeof electron.saveCharacterSync === "function") {
+          const res = electron.saveCharacterSync(charData);
+          if (res && !res.success) {
+            console.error("[Storage] Native saveCharacterSync error:", res.error);
+          }
+        } else {
+          electron.saveCharacter(charData).catch(err => {
+            console.error("[Storage] Native saveCharacter error:", err);
+          });
+        }
       }
 
       return { success: true, timestamp: charData.updatedAt };
@@ -1296,11 +2223,20 @@
 
     // Cópia profunda dos dados
     const copy = JSON.parse(JSON.stringify(source));
-    copy.id = `char_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    copy.id = generateCharacterUuid();
+    delete copy._ownerId;
+    delete copy._legacyId;
 
-    const currentAlias = copy.character?.alias || copy.character?.name || "Runner";
-    copy.character.alias = `${currentAlias} (Cópia)`;
-    copy.character.name = copy.character.alias;
+    const hasAlias = Boolean(copy.character?.alias && copy.character.alias.trim());
+    const hasName = Boolean(copy.character?.name && copy.character.name.trim());
+    if (hasAlias) {
+      copy.character.alias = `${copy.character.alias.trim()} (Cópia)`;
+    } else if (hasName) {
+      copy.character.name = `${copy.character.name.trim()} (Cópia)`;
+      copy.character.alias = copy.character.name;
+    } else {
+      copy.character.alias = "Runner (Cópia)";
+    }
     copy.createdAt = new Date().toISOString();
     copy.updatedAt = new Date().toISOString();
 
@@ -1331,18 +2267,24 @@
 
     saveRoster(roster);
 
-    const electron = getElectronAPI();
-    if (electron) {
-      electron.deleteCharacter(charId).catch(console.error);
+    if (isCloudSessionActive()) {
+      deleteCloudCharacter(charId).catch(console.error);
+    } else {
+      const electron = getElectronAPI();
+      if (electron) {
+        electron.deleteCharacter(charId).catch(console.error);
+      }
     }
 
     let newActiveId = activeId;
     if (activeId === charId) {
       newActiveId = roster[0].id;
       setActiveCharacterId(newActiveId);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(roster[0]));
-      } catch {}
+      if (!isCloudSessionActive()) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(roster[0]));
+        } catch {}
+      }
     }
 
     return {
@@ -1610,8 +2552,11 @@
       this.character = null;
       this.listeners = new Set();
       this.saveTimeout = null;
+      this.cloudTimeout = null;
       this.isDirty = false;
       this.lastSaved = null;
+      this.lastCloudSavedAt = new Map();
+      this.gmInspectState = null;
     }
 
     init() {
@@ -1629,7 +2574,16 @@
     }
 
     getActiveId() {
+      if (this.gmInspectState?.characterId) return this.gmInspectState.characterId;
       return this.character?.id || getActiveCharacterId();
+    }
+
+    isGmInspecting() {
+      return Boolean(this.gmInspectState);
+    }
+
+    getGmInspectState() {
+      return this.gmInspectState;
     }
 
     getDerived() {
@@ -1670,37 +2624,183 @@
       }
     }
 
+    async pushCharacterToCloud(charSnapshot, options = {}) {
+      const { keepalive = false, isGmEdit = false } = options;
+      const auth = getCloudAuthState();
+      if (!auth.isAuthenticated || !charSnapshot) return { success: false, offline: true };
+
+      const res = await upsertCloudCharacter(charSnapshot, { keepalive, isGmEdit });
+      if (res?.success) {
+        if (res.updatedAt && charSnapshot.id) {
+          this.lastCloudSavedAt.set(charSnapshot.id, res.updatedAt);
+          if (this.character && this.character.id === charSnapshot.id) {
+            this.character.updatedAt = res.updatedAt;
+          }
+        }
+        if (isGmEdit) {
+          updateLocalGmRosterEntry(charSnapshot);
+        }
+        this.notifySaveStatus("cloud_saved");
+        return res;
+      }
+
+      this.notifySaveStatus(res?.offline ? "offline" : "error");
+      return res;
+    }
+
     triggerAutoSave() {
       this.isDirty = true;
       this.notifySaveStatus("saving");
 
-      if (this.saveTimeout) {
-        clearTimeout(this.saveTimeout);
-      }
+      if (this.saveTimeout) clearTimeout(this.saveTimeout);
+      if (this.cloudTimeout) clearTimeout(this.cloudTimeout);
+
+      const isGmEdit = Boolean(this.gmInspectState);
+      const snapshot = this.character ? JSON.parse(JSON.stringify(this.character)) : null;
 
       this.saveTimeout = setTimeout(() => {
+        if (isGmEdit) {
+          this.notifySaveStatus("saving_cloud");
+          return;
+        }
         const res = saveCharacter(this.character);
         if (res.success) {
           this.isDirty = false;
           this.lastSaved = new Date();
-          this.notifySaveStatus("saved");
+          this.notifySaveStatus(isCloudSessionActive() ? "saving_cloud" : "saved");
         } else {
           this.notifySaveStatus("error");
         }
-      }, 350); // Aguarda 350ms antes de salvar para não engasgar a digitação
+      }, 320);
+
+      if ((isCloudSessionActive() || isGmEdit) && snapshot) {
+        this.cloudTimeout = setTimeout(() => {
+          this.pushCharacterToCloud(snapshot, { isGmEdit });
+        }, 650);
+      }
     }
 
-    forceSaveNow() {
+    forceSaveNow(sync = false) {
       if (this.saveTimeout) clearTimeout(this.saveTimeout);
-      const res = saveCharacter(this.character);
+      if (this.cloudTimeout) clearTimeout(this.cloudTimeout);
+
+      const isGmEdit = Boolean(this.gmInspectState);
+      const snapshot = this.character ? JSON.parse(JSON.stringify(this.character)) : null;
+
+      if (isGmEdit) {
+        if (snapshot) {
+          this.pushCharacterToCloud(snapshot, { keepalive: sync, isGmEdit: true });
+        }
+        return { success: true };
+      }
+
+      const res = saveCharacter(this.character, { sync });
       if (res.success) {
         this.isDirty = false;
         this.lastSaved = new Date();
-        this.notifySaveStatus("saved");
+        this.notifySaveStatus(isCloudSessionActive() ? "saving_cloud" : "saved");
+        if (isCloudSessionActive() && snapshot) {
+          this.pushCharacterToCloud(snapshot, { keepalive: sync, isGmEdit: false });
+        }
       } else {
         this.notifySaveStatus("error");
       }
       return res;
+    }
+
+    activateCloudSessionRoster(userId, cloudRoster) {
+      if (this.gmInspectState) {
+        this.gmInspectState = null;
+      }
+      if (this.saveTimeout) clearTimeout(this.saveTimeout);
+      if (this.cloudTimeout) clearTimeout(this.cloudTimeout);
+      setCloudRosterSession(userId, cloudRoster);
+      this.character = loadCharacter();
+      this.notifySaveStatus("cloud_saved");
+      this.notify({ type: "cloud_loaded" });
+      return this.character;
+    }
+
+    deactivateCloudSession() {
+      if (this.gmInspectState) {
+        this.gmInspectState = null;
+      }
+      if (this.saveTimeout) clearTimeout(this.saveTimeout);
+      if (this.cloudTimeout) clearTimeout(this.cloudTimeout);
+      clearCloudRosterSession();
+      this.character = loadCharacter();
+      this.notifySaveStatus("saved");
+      this.notify({ type: "cloud_logout" });
+      return this.character;
+    }
+
+    enterGmInspectMode(playerCharData, inspectMeta) {
+      if (!playerCharData || !inspectMeta?.characterId) return null;
+      if (!this.gmInspectState) {
+        this.forceSaveNow();
+        this.gmInspectState = {
+          ...inspectMeta,
+          backupCharacter: this.character ? JSON.parse(JSON.stringify(this.character)) : null,
+          backupActiveId: this.getActiveId()
+        };
+      } else {
+        this.forceSaveNow();
+        this.gmInspectState = {
+          ...this.gmInspectState,
+          ...inspectMeta
+        };
+      }
+
+      this.character = normalizeCharacterSkills(JSON.parse(JSON.stringify(playerCharData)));
+      this.notifySaveStatus("cloud_saved");
+      this.notify({ type: "gm_inspect_enter", inspectMeta: this.gmInspectState });
+      return this.character;
+    }
+
+    exitGmInspectMode() {
+      if (!this.gmInspectState) return null;
+      this.forceSaveNow();
+      const { backupCharacter, backupActiveId } = this.gmInspectState;
+      this.gmInspectState = null;
+
+      if (backupActiveId) {
+        setActiveCharacterId(backupActiveId);
+      }
+      this.character = backupCharacter ? normalizeCharacterSkills(backupCharacter) : loadCharacter();
+      this.notify({ type: "gm_inspect_exit" });
+      return this.character;
+    }
+
+    applyRemoteCharacterUpdate(remoteChar) {
+      if (!remoteChar || !remoteChar.id) return false;
+      const knownAt = this.lastCloudSavedAt.get(remoteChar.id);
+      if (knownAt && remoteChar.updatedAt && knownAt === remoteChar.updatedAt) {
+        return false;
+      }
+
+      if (isCloudSessionActive() && !this.gmInspectState && remoteChar._ownerId === getCloudAuthState().user?.id) {
+        const roster = loadRoster();
+        const idx = roster.findIndex(c => c.id === remoteChar.id);
+        if (idx >= 0) {
+          roster[idx] = remoteChar;
+          saveCharacter(remoteChar, { sync: false });
+        }
+      }
+
+      if (this.character && this.character.id === remoteChar.id) {
+        const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+        const isEditingActiveText = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
+        const nextChar = normalizeCharacterSkills(JSON.parse(JSON.stringify(remoteChar)));
+
+        if (isEditingActiveText && activeEl.id === "char-notes") {
+          nextChar.notes = this.character.notes;
+        }
+
+        this.character = nextChar;
+        this.notify({ type: "remote_update", fromGm: !this.gmInspectState });
+        return true;
+      }
+      return false;
     }
 
     notifySaveStatus(status) {
@@ -1713,6 +2813,9 @@
 
     // Troca a ficha ativa pelo ID
     switchCharacter(charId) {
+      if (this.gmInspectState) {
+        this.exitGmInspectMode();
+      }
       if (this.character && this.character.id === charId) {
         return this.character;
       }
@@ -1727,17 +2830,26 @@
 
     // Cria uma nova ficha e define como ativa
     createCharacter(nameOrAlias = "Novo Runner") {
+      if (this.gmInspectState) {
+        this.exitGmInspectMode();
+      }
       // Salva a ficha atual primeiro
       this.forceSaveNow();
 
       const newChar = createCharacterInRoster(nameOrAlias);
       this.character = newChar;
+      if (isCloudSessionActive()) {
+        this.pushCharacterToCloud(JSON.parse(JSON.stringify(newChar)), { isGmEdit: false });
+      }
       this.notify({ type: "roster_change", action: "create", characterId: newChar.id });
       return newChar;
     }
 
     // Duplica uma ficha e seleciona a cópia
     duplicateCharacter(charId, switchToCopy = true) {
+      if (this.gmInspectState) {
+        this.exitGmInspectMode();
+      }
       // Salva a ficha atual primeiro
       this.forceSaveNow();
 
@@ -1748,28 +2860,43 @@
         this.character = copy;
         saveCharacter(copy);
       }
+      if (isCloudSessionActive()) {
+        this.pushCharacterToCloud(JSON.parse(JSON.stringify(copy)), { isGmEdit: false });
+      }
       this.notify({ type: "roster_change", action: "duplicate", characterId: copy.id });
       return copy;
     }
 
     // Remove uma ficha da lista
     deleteCharacter(charId) {
+      if (this.gmInspectState) {
+        this.exitGmInspectMode();
+      }
       const targetId = charId || this.character?.id;
       const result = deleteCharacterFromRoster(targetId);
       if (this.character && this.character.id === targetId) {
         this.character = loadCharacter();
+        if (isCloudSessionActive() && result?.roster?.length === 1 && result.roster[0].id !== targetId) {
+          this.pushCharacterToCloud(JSON.parse(JSON.stringify(this.character)), { isGmEdit: false });
+        }
       }
       this.notify({ type: "roster_change", action: "delete", characterId: targetId });
       return result;
     }
 
     resetToDefault() {
+      if (this.gmInspectState) {
+        this.exitGmInspectMode();
+      }
       if (this.character) {
         backupCharacter(this.character);
       }
       const fresh = createDefaultCharacter("Novo Runner");
       saveCharacter(fresh);
       this.character = fresh;
+      if (isCloudSessionActive()) {
+        this.pushCharacterToCloud(JSON.parse(JSON.stringify(fresh)), { isGmEdit: false });
+      }
       this.notify({ type: "full_replace" });
       return fresh;
     }
@@ -1779,6 +2906,353 @@
   if (typeof window !== "undefined") {
     window.SRA_STORE = store;
     window.SRA_STATE = store;
+  }
+
+  // --- Campanhas e Mestre ---
+  // Gerenciamento de campanhas, links de convite, painel do Mestre e feed em tempo real
+
+  const listeners = new Set();
+  let myCampaigns = [];
+  let selectedCampaignId = null;
+  let gmRoster = [];
+  let campaignRolls = [];
+  let pendingInviteCode = null;
+  let campaignChannel = null;
+  let userCharsChannel = null;
+  let subscribedCampaignId = null;
+  let subscribedUserId = null;
+  let onRemoteCharCallback = null;
+  let lastLoadedAt = 0;
+
+  function extractInviteCode(rawInput) {
+    if (!rawInput || typeof rawInput !== "string") return "";
+    const trimmed = rawInput.trim();
+    if (!trimmed) return "";
+
+    try {
+      if (trimmed.includes("?") || trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+        const parsed = new URL(trimmed.startsWith("http") ? trimmed : `https://dummy.local/${trimmed}`);
+        const qp = parsed.searchParams.get("campanha") || parsed.searchParams.get("join") || parsed.searchParams.get("code");
+        if (qp) return qp.trim().toUpperCase();
+      }
+    } catch {}
+
+    const match = trimmed.match(/SR-[A-Z0-9]{4,12}/i);
+    if (match) return match[0].toUpperCase();
+    return trimmed.toUpperCase();
+  }
+
+  function buildCampaignInviteLink(inviteCode) {
+    const code = String(inviteCode || "").trim().toUpperCase();
+    if (!code) return "";
+    let base = APP_WEB_URL;
+    if (typeof window !== "undefined" && window.location && window.location.protocol && window.location.protocol.startsWith("http")) {
+      base = window.location.origin + window.location.pathname;
+    }
+    const sep = base.includes("?") ? "&" : "?";
+    return `${base}${sep}campanha=${encodeURIComponent(code)}`;
+  }
+
+  function captureInviteFromUrl() {
+    if (typeof window === "undefined" || !window.location) return null;
+    try {
+      const url = new URL(window.location.href);
+      const raw = url.searchParams.get("campanha") || url.searchParams.get("join");
+      if (raw) {
+        const code = extractInviteCode(raw);
+        if (code) {
+          pendingInviteCode = code;
+          try {
+            sessionStorage.setItem("sra_pending_invite_code", code);
+          } catch {}
+        }
+        url.searchParams.delete("campanha");
+        url.searchParams.delete("join");
+        if (window.history && typeof window.history.replaceState === "function") {
+          window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        }
+        return pendingInviteCode;
+      }
+      try {
+        const stored = sessionStorage.getItem("sra_pending_invite_code");
+        if (stored) {
+          pendingInviteCode = stored;
+        }
+      } catch {}
+    } catch {}
+    return pendingInviteCode;
+  }
+
+  function getPendingInviteCode() {
+    return pendingInviteCode;
+  }
+
+  function clearPendingInviteCode() {
+    pendingInviteCode = null;
+    try {
+      sessionStorage.removeItem("sra_pending_invite_code");
+    } catch {}
+  }
+
+  function onCampaignStateChange(cb) {
+    if (typeof cb === "function") listeners.add(cb);
+    return () => listeners.delete(cb);
+  }
+
+  function notifyCampaignChange(reason = "update") {
+    const snapshot = getCampaignStateSnapshot();
+    for (const cb of listeners) {
+      try {
+        cb(snapshot, reason);
+      } catch (err) {
+        console.error("[Campaigns] Listener error:", err);
+      }
+    }
+  }
+
+  function setRemoteCharacterHandler(cb) {
+    onRemoteCharCallback = cb;
+  }
+
+  function getCampaignStateSnapshot() {
+    const selected = myCampaigns.find(c => c.campaign_id === selectedCampaignId) || null;
+    return {
+      campaigns: myCampaigns,
+      selectedCampaignId,
+      selectedCampaign: selected,
+      isSelectedGm: Boolean(selected && selected.my_role === "gm"),
+      gmRoster,
+      campaignRolls,
+      lastLoadedAt
+    };
+  }
+
+  function getActiveCampaignForRoll(characterId) {
+    const selected = myCampaigns.find(c => c.campaign_id === selectedCampaignId) || null;
+    if (selected) {
+      if (selected.my_role === "gm") return selected;
+      if (!characterId || selected.my_character_id === characterId) return selected;
+    }
+    if (isValidUuid(characterId)) {
+      const matchByChar = myCampaigns.find(c => c.my_character_id === characterId);
+      if (matchByChar) return matchByChar;
+    }
+    return selected;
+  }
+
+  function resetCampaignState() {
+    myCampaigns = [];
+    selectedCampaignId = null;
+    gmRoster = [];
+    campaignRolls = [];
+    subscribedCampaignId = null;
+    subscribedUserId = null;
+    if (campaignChannel) {
+      unsubscribeRealtimeChannel(campaignChannel);
+      campaignChannel = null;
+    }
+    if (userCharsChannel) {
+      unsubscribeRealtimeChannel(userCharsChannel);
+      userCharsChannel = null;
+    }
+    notifyCampaignChange("reset");
+  }
+
+  function ensureUserCharactersRealtime() {
+    const auth = getCloudAuthState();
+    const uid = auth.user?.id || null;
+    if (!uid || !auth.isAuthenticated) {
+      if (userCharsChannel) {
+        unsubscribeRealtimeChannel(userCharsChannel);
+        userCharsChannel = null;
+        subscribedUserId = null;
+      }
+      return;
+    }
+    if (subscribedUserId === uid && userCharsChannel) return;
+
+    if (userCharsChannel) unsubscribeRealtimeChannel(userCharsChannel);
+    subscribedUserId = uid;
+    userCharsChannel = subscribeUserCharactersRealtime((updatedChar) => {
+      if (typeof onRemoteCharCallback === "function" && updatedChar) {
+        onRemoteCharCallback(updatedChar, { source: "owner_realtime" });
+      }
+    });
+  }
+
+  async function syncSelectedCampaignLive(campaignId) {
+    if (!campaignId) {
+      gmRoster = [];
+      campaignRolls = [];
+      if (campaignChannel) {
+        unsubscribeRealtimeChannel(campaignChannel);
+        campaignChannel = null;
+        subscribedCampaignId = null;
+      }
+      return;
+    }
+
+    const selected = myCampaigns.find(c => c.campaign_id === campaignId);
+    const isGm = selected?.my_role === "gm";
+
+    const [rosterRes, rollsRes] = await Promise.allSettled([
+      isGm ? fetchCampaignGmRoster(campaignId) : Promise.resolve([]),
+      fetchCampaignDiceRolls(campaignId, 40)
+    ]);
+
+    gmRoster = rosterRes.status === "fulfilled" ? rosterRes.value : [];
+    campaignRolls = rollsRes.status === "fulfilled" ? rollsRes.value : [];
+
+    if (subscribedCampaignId !== campaignId || !campaignChannel) {
+      if (campaignChannel) {
+        unsubscribeRealtimeChannel(campaignChannel);
+        campaignChannel = null;
+      }
+      subscribedCampaignId = campaignId;
+      campaignChannel = subscribeCampaignRealtime(campaignId, {
+        onDiceRoll: (roll) => {
+          if (!roll) return;
+          prependCampaignRoll(roll);
+        },
+        onMemberChange: async () => {
+          await refreshCampaignData({ keepSelection: true });
+        },
+        onCharacterUpdate: (updatedChar) => {
+          if (!updatedChar) return;
+          let touchedRoster = false;
+          gmRoster = gmRoster.map((member) => {
+            if (member.characterId === updatedChar.id) {
+              touchedRoster = true;
+              return {
+                ...member,
+                characterName: updatedChar.character?.name || "",
+                characterAlias: updatedChar.character?.alias || "",
+                updatedAt: updatedChar.updatedAt,
+                character: updatedChar
+              };
+            }
+            return member;
+          });
+          if (touchedRoster) {
+            notifyCampaignChange("gm_roster_realtime");
+          }
+          if (typeof onRemoteCharCallback === "function") {
+            onRemoteCharCallback(updatedChar, { source: "campaign_realtime" });
+          }
+        }
+      });
+    }
+  }
+
+  function prependCampaignRoll(roll) {
+    if (!roll || !roll.id) return;
+    if (roll.campaignId && roll.campaignId !== selectedCampaignId) return;
+    if (campaignRolls.some(r => r.id === roll.id)) return;
+    campaignRolls = [roll, ...campaignRolls].slice(0, 50);
+    notifyCampaignChange("new_roll");
+  }
+
+  async function refreshCampaignData(options = {}) {
+    const { keepSelection = true, selectId = null } = options;
+    const auth = getCloudAuthState();
+    if (!auth.isAuthenticated) {
+      resetCampaignState();
+      return getCampaignStateSnapshot();
+    }
+
+    ensureUserCharactersRealtime();
+    myCampaigns = await fetchMyCampaigns();
+
+    if (selectId && myCampaigns.some(c => c.campaign_id === selectId)) {
+      selectedCampaignId = selectId;
+    } else if (keepSelection && selectedCampaignId && myCampaigns.some(c => c.campaign_id === selectedCampaignId)) {
+      // mantém seleção atual
+    } else {
+      selectedCampaignId = myCampaigns[0]?.campaign_id || null;
+    }
+
+    await syncSelectedCampaignLive(selectedCampaignId);
+    lastLoadedAt = Date.now();
+    notifyCampaignChange("refresh");
+    return getCampaignStateSnapshot();
+  }
+
+  async function selectCampaign(campaignId) {
+    selectedCampaignId = campaignId || null;
+    await syncSelectedCampaignLive(selectedCampaignId);
+    notifyCampaignChange("select");
+    return getCampaignStateSnapshot();
+  }
+
+  async function createCampaignAndSelect(name, description = "") {
+    const camp = await createCloudCampaign(name, description);
+    await refreshCampaignData({ selectId: camp.id });
+    return camp;
+  }
+
+  async function regenerateInviteForCampaign(campaignId) {
+    const code = await regenerateCloudCampaignInvite(campaignId);
+    await refreshCampaignData({ keepSelection: true });
+    return code;
+  }
+
+  async function previewInviteByCode(rawInput) {
+    const code = extractInviteCode(rawInput);
+    if (!code) throw new Error("Informe um link ou código de convite válido.");
+    const preview = await lookupCloudCampaignInvite(code);
+    if (!preview) throw new Error("Campanha não encontrada ou convite expirado.");
+    return { ...preview, invite_code: code };
+  }
+
+  async function acceptCampaignInvite(inviteCode, characterId) {
+    const code = extractInviteCode(inviteCode);
+    const res = await joinCloudCampaignByCode(code, characterId);
+    clearPendingInviteCode();
+    if (res?.campaign_id) {
+      await refreshCampaignData({ selectId: res.campaign_id });
+    } else {
+      await refreshCampaignData();
+    }
+    return res;
+  }
+
+  async function changeMyCampaignCharacter(campaignId, characterId) {
+    await updateCloudMemberCharacter(campaignId, characterId);
+    await refreshCampaignData({ keepSelection: true });
+  }
+
+  async function leaveSelectedCampaign(campaignId) {
+    await leaveCloudCampaign(campaignId);
+    await refreshCampaignData({ keepSelection: false });
+  }
+
+  async function removePlayerFromSelectedCampaign(campaignId, memberUserId) {
+    await removeCloudCampaignPlayer(campaignId, memberUserId);
+    await refreshCampaignData({ keepSelection: true });
+  }
+
+  async function deleteSelectedCampaign(campaignId) {
+    await deleteCloudCampaign(campaignId);
+    await refreshCampaignData({ keepSelection: false });
+  }
+
+  function updateLocalGmRosterEntry(charData) {
+    if (!charData || !charData.id) return;
+    let updated = false;
+    gmRoster = gmRoster.map((m) => {
+      if (m.characterId === charData.id) {
+        updated = true;
+        return {
+          ...m,
+          characterName: charData.character?.name || "",
+          characterAlias: charData.character?.alias || "",
+          updatedAt: charData.updatedAt || new Date().toISOString(),
+          character: JSON.parse(JSON.stringify(charData))
+        };
+      }
+      return m;
+    });
+    if (updated) notifyCampaignChange("gm_local_edit");
   }
 
   // --- Renderização da interface ---
@@ -1910,18 +3384,176 @@
     }
   }
 
+  // Controle de foco e acessibilidade para janelas modais
+  const modalPreviousFocus = new WeakMap();
+  let modalFocusTrapBound = false;
+
+  function getFocusableInModal(modalEl) {
+    if (!modalEl) return [];
+    const selector = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(modalEl.querySelectorAll(selector)).filter(el => {
+      const style = window.getComputedStyle(el);
+      return style.display !== "none" && style.visibility !== "hidden" && el.getClientRects().length > 0;
+    });
+  }
+
+  function ensureModalFocusTrap() {
+    if (modalFocusTrapBound) return;
+    modalFocusTrapBound = true;
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab") return;
+      const activeModals = Array.from(document.querySelectorAll(".modal-backdrop.active"));
+      if (activeModals.length === 0) return;
+      const topModal = activeModals[activeModals.length - 1];
+      const focusables = getFocusableInModal(topModal);
+      if (focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
+  function openModalWithFocus(modalEl, initialFocusSelector = null) {
+    if (!modalEl) return;
+    ensureModalFocusTrap();
+    if (document.activeElement && document.activeElement instanceof HTMLElement && !modalEl.contains(document.activeElement)) {
+      modalPreviousFocus.set(modalEl, document.activeElement);
+    }
+    modalEl.classList.add("active");
+    setTimeout(() => {
+      if (!modalEl.classList.contains("active")) return;
+      const explicitTarget = initialFocusSelector ? modalEl.querySelector(initialFocusSelector) : null;
+      const target = explicitTarget || getFocusableInModal(modalEl)[0];
+      target?.focus();
+    }, 20);
+  }
+
+  function closeModalWithFocus(modalEl) {
+    if (!modalEl) return;
+    modalEl.classList.remove("active");
+    const prev = modalPreviousFocus.get(modalEl);
+    modalPreviousFocus.delete(modalEl);
+    if (prev && typeof prev.focus === "function" && document.contains(prev)) {
+      prev.focus();
+    }
+  }
+
+  let activeDialogResolver = null;
+  let dialogListenersBound = false;
+
+  function resolveActiveDialog(value) {
+    const modal = document.getElementById("modal-system-dialog");
+    const resolver = activeDialogResolver;
+    activeDialogResolver = null;
+    if (modal) closeModalWithFocus(modal);
+    if (typeof resolver === "function") resolver(value);
+  }
+
+  function cancelActiveSystemDialog() {
+    const modal = document.getElementById("modal-system-dialog");
+    if (!modal?.classList.contains("active")) return false;
+    const mode = modal.getAttribute("data-mode") || "confirm";
+    resolveActiveDialog(mode === "prompt" ? null : false);
+    return true;
+  }
+
+  function openDialogModal(options = {}) {
+    const {
+      mode = "confirm",
+      title = "Confirmar ação",
+      message = "",
+      defaultValue = "",
+      placeholder = "",
+      confirmLabel = "CONFIRMAR",
+      cancelLabel = "CANCELAR",
+      danger = false
+    } = options;
+
+    const modal = document.getElementById("modal-system-dialog");
+    if (!modal) {
+      if (mode === "prompt") return Promise.resolve(window.prompt(message, defaultValue));
+      return Promise.resolve(window.confirm(message));
+    }
+
+    if (activeDialogResolver) {
+      resolveActiveDialog(mode === "prompt" ? null : false);
+    }
+
+    const titleEl = document.getElementById("system-dialog-title");
+    const msgEl = document.getElementById("system-dialog-message");
+    const inputWrap = document.getElementById("system-dialog-input-wrap");
+    const inputEl = document.getElementById("system-dialog-input");
+    const confirmBtn = document.getElementById("btn-system-dialog-confirm");
+    const cancelBtn = document.getElementById("btn-system-dialog-cancel");
+    const closeBtn = document.getElementById("btn-close-system-dialog");
+
+    modal.setAttribute("data-mode", mode);
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (inputWrap) inputWrap.style.display = mode === "prompt" ? "block" : "none";
+    if (inputEl) {
+      inputEl.value = defaultValue;
+      inputEl.placeholder = placeholder;
+    }
+    if (confirmBtn) {
+      confirmBtn.textContent = confirmLabel;
+      confirmBtn.classList.toggle("btn-term-danger", Boolean(danger));
+      confirmBtn.classList.toggle("btn-term-primary", !danger);
+    }
+    if (cancelBtn) cancelBtn.textContent = cancelLabel;
+
+    if (!dialogListenersBound) {
+      dialogListenersBound = true;
+      confirmBtn?.addEventListener("click", () => {
+        const currentMode = modal.getAttribute("data-mode") || "confirm";
+        if (currentMode === "prompt") {
+          resolveActiveDialog(inputEl ? inputEl.value : "");
+        } else {
+          resolveActiveDialog(true);
+        }
+      });
+      cancelBtn?.addEventListener("click", () => cancelActiveSystemDialog());
+      closeBtn?.addEventListener("click", () => cancelActiveSystemDialog());
+      inputEl?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          confirmBtn?.click();
+        }
+      });
+    }
+
+    return new Promise((resolve) => {
+      activeDialogResolver = resolve;
+      openModalWithFocus(
+        modal,
+        mode === "prompt" ? "#system-dialog-input" : "#btn-system-dialog-confirm"
+      );
+      if (mode === "prompt" && inputEl) {
+        setTimeout(() => inputEl.select(), 25);
+      }
+    });
+  }
+
   // Controle do modal de rolagem de dados
   let currentActiveRoll = null;
   let isDiceRolling = false;
   let diceListenersInitialized = false;
   let modalRawPool = 6;
   let modalSpecContext = { hasSpec: false, specName: "", baseSubtext: "" };
+  let modalRollContext = { title: "ROLADOR D6" };
 
   function formatDiceModalSubtext(baseSubtext, hasSpec, specName, useSpec) {
     if (!hasSpec) return baseSubtext;
     const specLabel = specName || "Especialização";
-    const specStatus = useSpec ? `ESP: ${specLabel} (+2D)` : `ESP: ${specLabel} (DESATIVADA)`;
-    return baseSubtext ? `${baseSubtext} // ${specStatus}` : `// ${specStatus}`;
+    const specStatus = useSpec ? `Especialização: ${specLabel} (+2D)` : `Especialização: ${specLabel} (desativada)`;
+    return baseSubtext ? `${baseSubtext} · ${specStatus}` : specStatus;
   }
 
   function buildDieCardHtml(die, index, isRolling = false) {
@@ -1984,9 +3616,9 @@
     diceGridHtml += `</div>`;
 
     let actionsHtml = "";
-    if (nonHits > 0) {
+    if (nonHits > 0 && (!roll.isServerVerified || !roll.isEdgeReroll)) {
       actionsHtml = `
-        <div class="dice-actions-bottom" style="margin-top: 0.85rem; display: flex; justify-content: center; align-items: center; gap: 0.65rem;">
+        <div class="dice-actions-bottom" style="margin-top: 0.85rem; display: flex; justify-content: center; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
           <button type="button" id="btn-dice-reroll-failures" class="btn-term btn-term-sm" style="color: var(--term-amber); border-color: var(--term-amber-border); font-weight: 700; padding: 0.45rem 1.15rem; font-size: 0.8rem; background: rgba(255, 176, 0, 0.08);" title="Gasta 1 Ponto de Trunfo para re-rolar dados que não atingiram sucesso">
             RE-ROLAR ${nonHits} ${nonHits === 1 ? "FALHA" : "FALHAS"} COM TRUNFO
           </button>
@@ -1994,11 +3626,19 @@
       `;
     }
 
-    container.innerHTML = diceGridHtml + actionsHtml;
+    const verifiedFooter = roll.isServerVerified
+      ? `<div style="margin-top: 0.65rem; text-align: center; font-family: var(--font-mono); font-size: 0.68rem; color: var(--term-green);">✓ RESULTADO GERADO E REGISTRADO NO SERVIDOR${roll.isGmSecret ? " (ROLAGEM SECRETA DO MESTRE)" : ""}</div>`
+      : `<div style="margin-top: 0.65rem; text-align: center; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted);">Modo local (clique em um dado para re-rolar manualmente)</div>`;
+
+    container.innerHTML = diceGridHtml + actionsHtml + verifiedFooter;
   }
 
   function rerollSingleDie(index) {
     if (isDiceRolling || !currentActiveRoll || !currentActiveRoll.dice[index]) return;
+    if (currentActiveRoll.isServerVerified) {
+      showToast("Rolagem registrada no servidor. Use o botão de Trunfo para re-rolar falhas.", "info");
+      return;
+    }
 
     const card = document.querySelector(`.die-tactical-card[data-index="${index}"]`);
     if (!card) return;
@@ -2117,7 +3757,7 @@
 
     // Eventos na área de resultados (clique para re-rolar dado ou botão de Trunfo)
     const resultsContainer = document.getElementById("dice-modal-results");
-    resultsContainer?.addEventListener("click", (e) => {
+    resultsContainer?.addEventListener("click", async (e) => {
       // Re-rola falhas usando Trunfo
       const btnRerollFailures = e.target.closest("#btn-dice-reroll-failures");
       if (btnRerollFailures) {
@@ -2128,6 +3768,38 @@
             showToast("Sem Trunfo disponível no momento!", "error");
             return;
           }
+        }
+
+        const auth = getCloudAuthState();
+        if (currentActiveRoll.isServerVerified && currentActiveRoll.id && auth.isAuthenticated) {
+          try {
+            isDiceRolling = true;
+            btnRerollFailures.disabled = true;
+            btnRerollFailures.textContent = "RE-ROLANDO NO SERVIDOR...";
+            const rerolled = await rerollServerDiceWithEdge(currentActiveRoll.id);
+            if (rerolled) {
+              if (char && char.condition) {
+                store.update(c => {
+                  c.condition.edgeCurrent = Math.max(0, (c.condition.edgeCurrent || 0) - 1);
+                });
+                showToast("1 Ponto de Trunfo gasto (re-rolagem registrada no servidor)!", "info");
+              }
+              currentActiveRoll = rerolled;
+              if (rerolled.campaignId) prependCampaignRoll(rerolled);
+              isDiceRolling = false;
+              playTacticalSound(rerolled.hits > 0 ? "hit" : "lock");
+              renderFullDiceResults(resultsContainer, currentActiveRoll);
+              return;
+            }
+          } catch (err) {
+            isDiceRolling = false;
+            showToast(`Erro na re-rolagem do servidor: ${err.message}`, "error");
+            renderFullDiceResults(resultsContainer, currentActiveRoll);
+            return;
+          }
+        }
+
+        if (char && char.condition) {
           store.update(c => {
             c.condition.edgeCurrent = Math.max(0, (c.condition.edgeCurrent || 0) - 1);
           });
@@ -2165,7 +3837,7 @@
   // Abre o modal de rolagem de dados
   function openDiceModal(options = {}) {
     const {
-      title = "MATRIX D6 ROLLER",
+      title = "ROLADOR D6",
       pool = 6,
       rawPool = pool,
       attributeName = "",
@@ -2188,14 +3860,39 @@
     const specTextEl = document.getElementById("text-skill-spec");
 
     modalRawPool = Number.isFinite(rawPool) ? rawPool : pool;
+    modalRollContext = { title: title || "ROLADOR D6" };
     const baseSubtext = (attributeName || skillName)
-      ? `// ORIGEM: ${skillName || ""} ${attributeName ? `[${attributeName}]` : ""}`.trim()
+      ? `Origem: ${skillName || ""} ${attributeName ? `[${attributeName}]` : ""}`.trim()
       : "";
     modalSpecContext = {
       hasSpec: Boolean(hasSpec),
       specName: specName || "",
       baseSubtext
     };
+
+    const auth = getCloudAuthState();
+    const activeCamp = auth.isAuthenticated ? getActiveCampaignForRoll(store.get()?.id) : null;
+    const campBar = document.getElementById("dice-campaign-bar");
+    const campText = document.getElementById("dice-campaign-context-text");
+    const secretWrap = document.getElementById("label-gm-secret-roll");
+    const secretCb = document.getElementById("cb-gm-secret-roll");
+    if (secretCb) secretCb.checked = false;
+    if (campBar && campText) {
+      campBar.style.display = "flex";
+      if (activeCamp) {
+        campText.textContent = `MESA ATIVA: ${activeCamp.name.toUpperCase()} · Rolagem ao vivo no servidor`;
+        campText.style.color = "var(--term-green)";
+      } else if (auth.isAuthenticated) {
+        campText.textContent = "CONTA CONECTADA · Rolagem autenticada no servidor";
+        campText.style.color = "var(--term-cyan)";
+      } else {
+        campText.textContent = "MODO OFFLINE · Entre na conta para enviar rolagens ao Mestre";
+        campText.style.color = "var(--text-muted)";
+      }
+    }
+    if (secretWrap) {
+      secretWrap.style.display = (activeCamp && activeCamp.my_role === "gm") ? "inline-flex" : "none";
+    }
 
     if (modalTitle) modalTitle.textContent = title;
     if (poolInput) poolInput.value = Math.max(1, Math.min(50, pool));
@@ -2232,22 +3929,22 @@
       resultsContainer.innerHTML = `
         <div class="dice-standby-placeholder">
           <div class="standby-radar-ring" aria-hidden="true"></div>
-          <div class="standby-mono-text">// SISTEMA DE ROLAGEM MATRICIAL PRONTO //</div>
+          <div class="standby-mono-text">Pronto para rolar</div>
         </div>
       `;
     }
 
-    modal.classList.add("active");
+    openModalWithFocus(modal, "#btn-modal-roll-action");
     playTacticalSound("tick");
   }
 
   function closeDiceModal() {
     const modal = document.getElementById("modal-dice-roller");
-    if (modal) modal.classList.remove("active");
+    if (modal) closeModalWithFocus(modal);
   }
 
-  // Executa a rolagem com animação dos dados
-  function executeModalRoll() {
+  // Executa a rolagem com animação dos dados (autoritativa no servidor quando conectado)
+  async function executeModalRoll() {
     if (isDiceRolling) return;
 
     const poolInput = document.getElementById("dice-pool-input");
@@ -2262,6 +3959,8 @@
     const useAnarchyDie = anarchyDieCb?.checked ?? true;
     const edgePreRollCb = document.getElementById("cb-edge-preroll");
     const useEdgePreRoll = edgePreRollCb?.checked ?? false;
+    const skillSpecCb = document.getElementById("cb-skill-spec");
+    const isSpecUsed = Boolean(modalSpecContext.hasSpec && skillSpecCb?.checked);
 
     // Rolar com Trunfo (+1 dado e acertos em 4, 5 e 6)
     if (useEdgePreRoll) {
@@ -2282,23 +3981,18 @@
 
     isDiceRolling = true;
 
-    // Desabilita o botão durante a rolagem
     if (rollActionBtn) {
       rollActionBtn.disabled = true;
       rollActionBtn.innerHTML = `
         <span class="led-indicator led-green" style="margin-right: 6px;"></span>
-        <span>PROCESSANDO TELEMETRIA...</span>
+        <span>ROLANDO DADOS...</span>
       `;
     }
 
-    // Calcula o resultado final da rolagem
-    const finalRoll = rollD6Pool(pool, { useRuleOfSix: false, useAnarchyDie, useEdgePreRoll });
-    currentActiveRoll = finalRoll;
-
-    // Exibe dados na tela durante a rolagem
+    const placeholderCount = pool + (useAnarchyDie ? 1 : 0) + (useEdgePreRoll ? 1 : 0);
     let rollingHtml = `<div class="dice-results-grid" id="dice-grid-interactive">`;
-    for (let i = 0; i < finalRoll.dice.length; i++) {
-      const isAnarchy = finalRoll.dice[i] ? finalRoll.dice[i].isAnarchyDie : false;
+    for (let i = 0; i < placeholderCount; i++) {
+      const isAnarchy = useAnarchyDie && i === 0;
       const tempDie = { value: Math.floor(Math.random() * 6) + 1, isAnarchyDie: isAnarchy };
       rollingHtml += buildDieCardHtml(tempDie, i, true);
     }
@@ -2307,96 +4001,125 @@
 
     playTacticalSound("tick");
 
-    // Animação dos números mudando
-    let scrambleCount = 0;
-    const scrambleInterval = setInterval(() => {
-      scrambleCount++;
-      const cards = document.querySelectorAll(".die-tactical-card.rolling");
-      cards.forEach(card => {
-        const valEl = card.querySelector(".die-card-value");
-        if (valEl) valEl.textContent = Math.floor(Math.random() * 6) + 1;
-      });
-      playTacticalSound("tick");
+    const auth = getCloudAuthState();
+    const activeChar = store.get();
+    const activeCamp = auth.isAuthenticated ? getActiveCampaignForRoll(activeChar?.id) : null;
+    const isGmSecret = Boolean(document.getElementById("cb-gm-secret-roll")?.checked && activeCamp?.my_role === "gm");
 
-      if (scrambleCount >= 7) {
-        clearInterval(scrambleInterval);
+    const serverPromise = auth.isAuthenticated
+      ? performServerDiceRoll({
+          poolSize: pool,
+          rollTitle: modalRollContext.title || "Rolagem D6",
+          characterId: isValidUuid(activeChar?.id) ? activeChar.id : null,
+          campaignId: activeCamp?.campaign_id || null,
+          specName: modalSpecContext.specName || "",
+          specUsed: isSpecUsed,
+          useAnarchyDie,
+          useEdgePreRoll,
+          isGmSecret
+        }).catch((err) => {
+          console.warn("[Dice] Server roll fallback to local:", err?.message || err);
+          showToast("Sem resposta do servidor — rolagem calculada localmente.", "info");
+          return null;
+        })
+      : Promise.resolve(null);
 
-        // Revela os valores finais dado a dado
-        const cards = document.querySelectorAll(".die-tactical-card");
-        let settleIndex = 0;
+    const scramblePromise = new Promise((resolve) => {
+      let scrambleCount = 0;
+      const scrambleInterval = setInterval(() => {
+        scrambleCount++;
+        const cards = document.querySelectorAll(".die-tactical-card.rolling");
+        cards.forEach(card => {
+          const valEl = card.querySelector(".die-card-value");
+          if (valEl) valEl.textContent = Math.floor(Math.random() * 6) + 1;
+        });
+        playTacticalSound("tick");
+        if (scrambleCount >= 7) {
+          clearInterval(scrambleInterval);
+          resolve();
+        }
+      }, 35);
+    });
 
-        const settleNextDie = () => {
-          if (settleIndex < finalRoll.dice.length) {
-            const die = finalRoll.dice[settleIndex];
-            const card = cards[settleIndex];
+    const [serverRoll] = await Promise.all([serverPromise, scramblePromise]);
+    const finalRoll = serverRoll || rollD6Pool(pool, { useRuleOfSix: false, useAnarchyDie, useEdgePreRoll });
+    currentActiveRoll = finalRoll;
+    if (serverRoll?.campaignId) {
+      prependCampaignRoll(serverRoll);
+    }
 
-            if (card) {
-              card.classList.remove("rolling");
-              card.classList.add("settled");
-              if (die.isAnarchyDie) {
-                card.classList.add("anarchy-die");
-                if (die.value === 1) card.classList.add("one");
-                else if (die.isHit) card.classList.add("hit");
-                else card.classList.add("neutral");
-              } else {
-                if (die.isHit) {
-                  card.classList.add("hit");
-                  if (die.value === 6) card.classList.add("critical-hit");
-                } else {
-                  card.classList.add("neutral");
-                }
-              }
-              if (die.exploded) card.classList.add("exploded");
+    // Revela os valores finais dado a dado
+    const cards = document.querySelectorAll(".die-tactical-card");
+    let settleIndex = 0;
 
-              const valEl = card.querySelector(".die-card-value");
-              if (valEl) valEl.textContent = die.value;
+    const settleNextDie = () => {
+      if (settleIndex < finalRoll.dice.length) {
+        const die = finalRoll.dice[settleIndex];
+        const card = cards[settleIndex];
 
-              const footerEl = card.querySelector(".die-card-footer");
-              if (footerEl) {
-                if (die.isAnarchyDie) {
-                  footerEl.textContent = die.value === 1 ? "⚠ FALHA" : (die.value >= 5 ? "BRECHA" : "—");
-                } else {
-                  footerEl.textContent = die.isHit ? (die.value === 6 ? "CRIT" : "HIT") : "—";
-                }
-              }
-            }
-
-            settleIndex++;
-            if (settleIndex % 2 === 0) playTacticalSound("tick");
-            setTimeout(settleNextDie, 18);
+        if (card) {
+          card.classList.remove("rolling");
+          card.classList.add("settled");
+          if (die.isAnarchyDie) {
+            card.classList.add("anarchy-die");
+            if (die.value === 1) card.classList.add("one");
+            else if (die.isHit) card.classList.add("hit");
+            else card.classList.add("neutral");
           } else {
-            // Rolagem concluída: exibe o resultado final
-            isDiceRolling = false;
-
-            if (rollActionBtn) {
-              rollActionBtn.disabled = false;
-              rollActionBtn.innerHTML = `
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="3" width="18" height="18" rx="2"/>
-                  <circle cx="8" cy="8" r="1.3" fill="currentColor"/>
-                  <circle cx="16" cy="8" r="1.3" fill="currentColor"/>
-                  <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
-                </svg>
-                <span>EXECUTAR ROLAGEM NA MATRIZ</span>
-              `;
-            }
-
-            renderFullDiceResults(resultsContainer, finalRoll);
-
-            // Toca som final
-            if (finalRoll.isAnarchyGlitch || finalRoll.glitchStatus === "glitch") {
-              playTacticalSound("glitch");
-            } else if (finalRoll.hits > 0) {
-              playTacticalSound("hit");
+            if (die.isHit) {
+              card.classList.add("hit");
+              if (die.value === 6) card.classList.add("critical-hit");
             } else {
-              playTacticalSound("lock");
+              card.classList.add("neutral");
             }
           }
-        };
+          if (die.exploded || die.rerolled) card.classList.add("exploded");
 
-        settleNextDie();
+          const valEl = card.querySelector(".die-card-value");
+          if (valEl) valEl.textContent = die.value;
+
+          const footerEl = card.querySelector(".die-card-footer");
+          if (footerEl) {
+            if (die.isAnarchyDie) {
+              footerEl.textContent = die.value === 1 ? "⚠ FALHA" : (die.value >= 5 ? "BRECHA" : "—");
+            } else {
+              footerEl.textContent = die.isHit ? (die.value === 6 ? "CRIT" : "HIT") : "—";
+            }
+          }
+        }
+
+        settleIndex++;
+        if (settleIndex % 2 === 0) playTacticalSound("tick");
+        setTimeout(settleNextDie, 18);
+      } else {
+        isDiceRolling = false;
+
+        if (rollActionBtn) {
+          rollActionBtn.disabled = false;
+          rollActionBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <circle cx="8" cy="8" r="1.3" fill="currentColor"/>
+              <circle cx="16" cy="8" r="1.3" fill="currentColor"/>
+              <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
+            </svg>
+            <span>ROLAR DADOS</span>
+          `;
+        }
+
+        renderFullDiceResults(resultsContainer, finalRoll);
+
+        if (finalRoll.isAnarchyGlitch || finalRoll.glitchStatus === "glitch") {
+          playTacticalSound("glitch");
+        } else if (finalRoll.hits > 0) {
+          playTacticalSound("hit");
+        } else {
+          playTacticalSound("lock");
+        }
       }
-    }, 35);
+    };
+
+    settleNextDie();
   }
 
   // Renderiza a lista de personagens no modal
@@ -2424,14 +4147,14 @@
       const updateTime = activeChar.updatedAt ? new Date(activeChar.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "--:--";
 
       activeSummary.innerHTML = `
-        <div class="active-sheet-banner bracket-box">
+        <div class="active-sheet-banner">
           <div class="active-sheet-header">
             <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-              <span class="sys-tag" style="color: var(--term-green); border-color: var(--term-green-border); background: var(--term-green-dim);">● FICHA ATIVA NO TERMINAL</span>
+              <span class="sys-tag" style="color: var(--term-green); border-color: var(--term-green-border); background: var(--term-green-dim);">● FICHA ATIVA</span>
               <strong style="color: var(--term-green); font-size: 1.15rem; font-family: var(--font-heading); letter-spacing: 1px;">${escapeHtml(alias.toUpperCase())}</strong>
             </div>
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">[▣] SALVAR AGORA</button>
+              <button type="button" id="btn-modal-save-now" class="btn-term btn-term-primary btn-term-sm" title="Salvar alterações desta ficha">SALVAR AGORA</button>
             </div>
           </div>
           <div class="active-sheet-stats">
@@ -2446,7 +4169,7 @@
     }
 
     if (roster.length === 0) {
-      modalList.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-family: var(--font-mono); padding: 1.5rem;">// NENHUMA FICHA ENCONTRADA.</div>`;
+      modalList.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-family: var(--font-mono); padding: 1.5rem;">Nenhuma ficha encontrada.</div>`;
       return;
     }
 
@@ -2460,7 +4183,7 @@
       const qualCount = Array.isArray(charItem.qualities) ? charItem.qualities.filter(q => q.name?.trim()).length : 0;
 
       return `
-        <div class="sheet-roster-card bracket-box ${isActive ? "active-roster-card" : ""}" data-id="${charItem.id}">
+        <div class="sheet-roster-card ${isActive ? "active-roster-card" : ""}" data-id="${charItem.id}">
           <div class="sheet-roster-info">
             <div class="sheet-roster-title-row">
               <span class="sheet-roster-num">#${String(idx + 1).padStart(2, "0")}</span>
@@ -2470,11 +4193,11 @@
             </div>
             <div class="sheet-roster-meta-row">
               <span>${escapeHtml(itemMeta)}</span>
-              <span>//</span>
+              <span>·</span>
               <span>${escapeHtml(itemArch)}</span>
-              <span>//</span>
+              <span>·</span>
               <span>${qualCount} Qualidade(s)</span>
-              <span>//</span>
+              <span>·</span>
               <span class="sheet-roster-date">Salvo: ${itemUpdated}</span>
             </div>
           </div>
@@ -2517,6 +4240,16 @@
     if (auditAttr) {
       auditAttr.textContent = `ATRIBUTOS: ${cp.attrPointsSpent} / ${cp.attrPointsMax}`;
       auditAttr.style.color = cp.attrPointsSpent > cp.attrPointsMax ? "var(--term-red)" : (cp.attrPointsSpent === cp.attrPointsMax ? "var(--term-green)" : "var(--term-amber)");
+    }
+    const panelAttrsBadge = document.getElementById("panel-attrs-badge");
+    if (panelAttrsBadge) {
+      panelAttrsBadge.textContent = `ATRIBUTOS: ${cp.attrPointsSpent} / ${cp.attrPointsMax}`;
+      panelAttrsBadge.style.color = cp.attrPointsSpent > cp.attrPointsMax ? "var(--term-red)" : (cp.attrPointsSpent === cp.attrPointsMax ? "var(--term-green)" : "var(--term-amber)");
+    }
+    const panelLevelBadge = document.getElementById("panel-level-badge");
+    if (panelLevelBadge) {
+      const lvlName = GAME_LEVELS[char.character?.gameLevel || "street_runner"]?.name || "Incursor de Rua";
+      panelLevelBadge.textContent = lvlName.replace(/\s*\(.*?\)/, "").toUpperCase();
     }
     if (auditSkill) {
       auditSkill.textContent = `PERÍCIAS: ${cp.skillPointsSpent} / ${cp.skillPointsMax}`;
@@ -2579,6 +4312,45 @@
     }
   }
 
+  function syncSummaryReadouts(char, derived) {
+    if (!char) return;
+    const headerEdge = document.getElementById("header-edge-display");
+    const currentEdge = char.condition?.edgeCurrent ?? 1;
+    if (headerEdge) {
+      headerEdge.textContent = currentEdge;
+      headerEdge.style.color = currentEdge <= 0 ? "var(--term-red)" : "var(--term-green)";
+    }
+
+    const panelMonitorsBadge = document.getElementById("panel-monitors-badge");
+    if (panelMonitorsBadge) {
+      const wp = derived?.woundPenalty ?? 0;
+      if (wp < 0) {
+        panelMonitorsBadge.textContent = `PENALIDADE ${wp}D`;
+        panelMonitorsBadge.style.color = wp <= -2 ? "var(--term-red)" : "var(--term-amber)";
+      } else {
+        panelMonitorsBadge.textContent = "SEM FERIMENTOS";
+        panelMonitorsBadge.style.color = "var(--term-green)";
+      }
+    }
+
+    const panelEssenceBadge = document.getElementById("panel-essence-badge");
+    if (panelEssenceBadge && derived?.essence) {
+      panelEssenceBadge.textContent = `ESSÊNCIA ${derived.essence.remaining.toFixed(2)}`;
+    }
+
+    const panelCuesBadge = document.getElementById("panel-cues-badge");
+    if (panelCuesBadge) {
+      const cuesCount = (char.cues || []).filter(c => String(c || "").trim()).length;
+      const dispsCount = (char.dispositions || []).filter(d => String(d || "").trim()).length;
+      panelCuesBadge.textContent = `${cuesCount} ${cuesCount === 1 ? "LANCE" : "LANCES"} • ${dispsCount} DISP`;
+    }
+
+    const panelNotesBadge = document.getElementById("panel-notes-badge");
+    if (panelNotesBadge) {
+      panelNotesBadge.textContent = `${(char.notes || "").length} CARACT.`;
+    }
+  }
+
   // Atualiza os elementos da tela quando os dados mudam
   function renderApp(char, derived, eventMeta = {}) {
     if (!char) return;
@@ -2587,16 +4359,40 @@
     const metatype = METATYPES[char.character.metatype]?.name || char.character.metatype || "---";
     const archetype = char.character.archetype ? char.character.archetype.toUpperCase() : "---";
 
-    // Atualiza cabeçalho e barra lateral
+    // Atualiza cabeçalho, barra lateral e rodapé
     const headerUser = document.getElementById("header-user-display");
+    const headerWound = document.getElementById("header-wound-display");
     const sidebarAlias = document.getElementById("sidebar-alias-display");
     const sidebarMeta = document.getElementById("sidebar-meta-display");
     const sidebarArch = document.getElementById("sidebar-arch-display");
+    const footerVersion = document.getElementById("footer-app-version");
+    const aboutVersion = document.getElementById("about-app-version");
+    const footerStorage = document.getElementById("footer-storage-label");
 
     if (headerUser) headerUser.textContent = alias.toUpperCase();
+    if (headerWound) {
+      const wp = derived?.woundPenalty ?? 0;
+      headerWound.textContent = wp === 0 ? "0" : `${wp}D`;
+      headerWound.style.color = wp < 0 ? "var(--term-red)" : "var(--term-green)";
+    }
     if (sidebarAlias) sidebarAlias.textContent = alias.toUpperCase();
     if (sidebarMeta) sidebarMeta.textContent = metatype.toUpperCase();
     if (sidebarArch) sidebarArch.textContent = archetype;
+    if (footerVersion) footerVersion.textContent = `v${APP_VERSION}`;
+    if (aboutVersion) aboutVersion.textContent = `v${APP_VERSION}`;
+    if (footerStorage) {
+      if (store.isGmInspecting() || isCloudSessionActive()) {
+        footerStorage.textContent = "NUVEM";
+      } else {
+        footerStorage.textContent = (window.electronAPI && window.electronAPI.isDesktop) ? "%APPDATA%" : "NAVEGADOR";
+      }
+    }
+
+    syncAccountAndInspectUi();
+    syncSummaryReadouts(char, derived);
+    if (document.getElementById("tab-campaigns")?.classList.contains("active")) {
+      renderCampaignsTab();
+    }
 
     // Sincroniza lista de fichas e contadores
     if (typeof store.getRoster === "function") {
@@ -2948,7 +4744,7 @@
       }
 
       return `
-        <div class="attr-meter-card bracket-box">
+        <div class="attr-meter-card">
           <div class="attr-meter-header">
             <span class="name">${escapeHtml(attrDef.label)}</span>
             <span class="score">${isEssence ? (Number.isInteger(totalVal) ? totalVal : totalVal.toFixed(2)) : totalVal} <small style="font-size: 0.68rem; color: var(--text-dim); font-weight: 400;">(MÁX ${maxLimit})</small></span>
@@ -3454,7 +5250,7 @@
       return;
     }
     if (weapons.length === 0) {
-      container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// ARSENAL VAZIO.</div>`;
+      container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">Nenhuma arma registrada.</div>`;
       return;
     }
 
@@ -3465,10 +5261,10 @@
     `;
 
     container.innerHTML = datalistHtml + weapons.map((w, idx) => `
-      <div class="weapon-tactical-card bracket-box">
+      <div class="weapon-tactical-card">
         <div class="weapon-card-header">
           <div class="weapon-reg-title-wrap" style="display: flex; align-items: center; gap: 0.75rem; flex: 1;">
-            <span class="weapon-reg-id">WEAPON // 00${idx + 1}</span>
+            <span class="weapon-reg-id">ARMA ${String(idx + 1).padStart(2, "0")}</span>
             <input type="text" class="field-input wep-name-input" data-index="${idx}" list="sra-weapons-datalist" value="${escapeHtml(w.name)}" style="font-weight: 700; color: var(--term-green); flex: 1;" placeholder="Nome da Arma..." />
           </div>
           <div style="display: flex; gap: 0.4rem;">
@@ -3526,7 +5322,7 @@
       return;
     }
     if (amps.length === 0) {
-      container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// NENHUMA AMPLIFICAÇÃO INSTALADA.</div>`;
+      container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">Nenhuma amplificação registrada.</div>`;
       return;
     }
 
@@ -3534,7 +5330,7 @@
       <div class="amp-diagnostic-item">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
           <div style="display: flex; align-items: center; gap: 0.5rem; flex: 2;">
-            <span class="sys-tag" style="color: var(--term-green);">[●] INSTALLED</span>
+            <span class="sys-tag" style="color: var(--term-cyan);">AMP ${String(idx + 1).padStart(2, "0")}</span>
             <input type="text" class="field-input amp-name-input" data-index="${idx}" value="${escapeHtml(amp.name)}" style="font-weight: 700; color: var(--text-bright);" placeholder="Nome da Amplificação..." />
           </div>
 
@@ -3578,7 +5374,7 @@
       if (isEditingText && gearContainer.querySelectorAll(".gear-name-input").length === gear.length) {
         // Mantém o foco se estiver digitando nos equipamentos
       } else if (gear.length === 0) {
-        gearContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">// INVENTÁRIO VAZIO.</div>`;
+        gearContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">Nenhum equipamento registrado.</div>`;
       } else {
         gearContainer.innerHTML = gear.map((g, idx) => `
           <div class="gear-tactical-row" style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.45rem;">
@@ -3603,10 +5399,10 @@
       if (isEditingText && contactsContainer.querySelectorAll(".contact-name-input").length === contacts.length) {
         // Mantém o foco se estiver digitando nos contatos
       } else if (contacts.length === 0) {
-        contactsContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">// NENHUM CONTATO REGISTRADO.</div>`;
+        contactsContainer.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 0.5rem 0;">Nenhum contato registrado.</div>`;
       } else {
         contactsContainer.innerHTML = contacts.map((c, idx) => `
-          <div class="weapon-tactical-card bracket-box">
+          <div class="weapon-tactical-card">
             <div class="contact-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
               <input type="text" class="field-input contact-name-input" data-index="${idx}" value="${escapeHtml(c.name)}" style="font-weight: 700; color: var(--term-green); flex: 2;" placeholder="Contato..." />
               <input type="text" class="field-input contact-role-input" data-index="${idx}" value="${escapeHtml(c.role || "")}" placeholder="Papel / Ocupação..." style="flex: 2; margin-left: 0.5rem;" />
@@ -3673,7 +5469,7 @@
     }
 
     if (vehicles.length === 0) {
-      container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">// HANGAR DE VEÍCULOS & DRONES VAZIO</div>`;
+      container.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim); padding: 2rem; text-align: center; border: 1px dashed var(--border-panel); border-radius: var(--radius-xs);">Nenhum veículo ou drone registrado.</div>`;
       return;
     }
 
@@ -3748,12 +5544,12 @@
       }).join("");
 
       return `
-        <div class="vehicle-tactical-card bracket-box ${isRv ? "is-jumped-in" : ""}" data-index="${idx}" style="margin-bottom: 1.25rem;">
+        <div class="vehicle-tactical-card ${isRv ? "is-jumped-in" : ""}" data-index="${idx}" style="margin-bottom: 1.25rem;">
           <!-- Cabeçalho do Veículo / Drone -->
           <div class="vehicle-card-topbar" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-panel);">
             <div style="display: flex; align-items: center; gap: 0.6rem; flex: 1; min-width: 250px;">
               <span class="sys-tag" style="color: ${isDrone ? "var(--term-cyan)" : "var(--term-green)"}; font-weight: 700;">
-                ${isDrone ? "DRONE // 00" + (idx + 1) : "VEÍCULO // 00" + (idx + 1)}
+                ${isDrone ? "DRONE " + String(idx + 1).padStart(2, "0") : "VEÍCULO " + String(idx + 1).padStart(2, "0")}
               </span>
               <input type="text" class="field-input veh-name-input" data-index="${idx}" value="${escapeHtml(veh.name || "")}" placeholder="Modelo do Veículo / Drone..." style="font-weight: 700; color: ${isRv ? "var(--term-cyan)" : "var(--term-green)"}; font-size: 0.95rem; flex: 1;" />
             </div>
@@ -4027,13 +5823,501 @@
     const modal = document.getElementById("modal-theme-selector");
     if (!modal) return;
     renderThemeModal(activeThemeId, activeCustomHex);
-    modal.classList.add("active");
+    openModalWithFocus(modal, ".theme-preset-card.active");
   }
 
   // Fecha o modal de temas
   function closeThemeModal() {
     const modal = document.getElementById("modal-theme-selector");
-    if (modal) modal.classList.remove("active");
+    if (modal) closeModalWithFocus(modal);
+  }
+
+  // Estado interno da aba ativa no modal de autenticação
+  let authModalTab = "login";
+
+  // Sincroniza botão de conta no cabeçalho e banner de inspeção do Mestre
+  function syncAccountAndInspectUi() {
+    const auth = getCloudAuthState();
+    const inspectState = store.getGmInspectState();
+
+    const authBtn = document.getElementById("btn-header-auth");
+    const authDot = document.getElementById("header-auth-dot");
+    const authLabel = document.getElementById("header-auth-label");
+
+    if (authBtn && authDot && authLabel) {
+      if (auth.isAuthenticated) {
+        authDot.className = "led-indicator led-green";
+        authLabel.textContent = auth.displayName || "CONTA";
+        authBtn.title = `Conta conectada (${auth.user?.email || auth.displayName})`;
+      } else {
+        authDot.className = "led-indicator led-amber";
+        authLabel.textContent = "ENTRAR";
+        authBtn.title = "Entrar, Criar Conta e Sincronização na Nuvem";
+      }
+    }
+
+    const gmBanner = document.getElementById("gm-inspect-banner");
+    const gmText = document.getElementById("gm-inspect-text");
+    if (gmBanner) {
+      if (inspectState) {
+        const playerLabel = (inspectState.playerName || "JOGADOR").toUpperCase();
+        const charLabel = (inspectState.characterAlias || inspectState.characterName || "RUNNER").toUpperCase();
+        if (gmText) {
+          gmText.textContent = `MODO MESTRE // EDITANDO FICHA DE ${playerLabel} (${charLabel})`;
+        }
+        gmBanner.style.display = "flex";
+      } else {
+        gmBanner.style.display = "none";
+      }
+    }
+
+    const footerStorage = document.getElementById("footer-storage-label");
+    if (footerStorage) {
+      if (store.isGmInspecting() || isCloudSessionActive()) {
+        footerStorage.textContent = "NUVEM";
+      } else {
+        footerStorage.textContent = (window.electronAPI && window.electronAPI.isDesktop) ? "%APPDATA%" : "NAVEGADOR";
+      }
+    }
+  }
+
+  function setAuthModalFeedback(message = "", type = "info") {
+    const box = document.getElementById("auth-feedback-box");
+    if (!box) return;
+    box.classList.remove("is-error", "is-success");
+    if (!message) {
+      box.style.display = "none";
+      box.textContent = "";
+      return;
+    }
+    if (type === "error") box.classList.add("is-error");
+    if (type === "success") box.classList.add("is-success");
+    box.textContent = message;
+    box.style.display = "block";
+  }
+
+  function setAuthModalTab(tab = "login") {
+    authModalTab = (tab === "signup" || tab === "reset") ? tab : "login";
+    setAuthModalFeedback("");
+    renderAuthModal();
+  }
+
+  function getAuthModalTab() {
+    return authModalTab;
+  }
+
+  function renderAuthModal() {
+    const auth = getCloudAuthState();
+    const loggedOutView = document.getElementById("auth-logged-out-view");
+    const loggedInView = document.getElementById("auth-logged-in-view");
+    if (!loggedOutView || !loggedInView) return;
+
+    if (!auth.isAuthenticated) {
+      loggedOutView.style.display = "flex";
+      loggedInView.style.display = "none";
+
+      document.getElementById("tab-btn-auth-login")?.classList.toggle("active", authModalTab === "login");
+      document.getElementById("tab-btn-auth-signup")?.classList.toggle("active", authModalTab === "signup");
+      document.getElementById("tab-btn-auth-reset")?.classList.toggle("active", authModalTab === "reset");
+
+      const nameWrap = document.getElementById("auth-field-name-wrap");
+      const passWrap = document.getElementById("auth-field-password-wrap");
+      const passInput = document.getElementById("auth-input-password");
+      const submitBtn = document.getElementById("btn-auth-submit");
+
+      if (nameWrap) nameWrap.style.display = authModalTab === "signup" ? "block" : "none";
+      if (passWrap) passWrap.style.display = authModalTab === "reset" ? "none" : "block";
+      if (passInput) {
+        passInput.setAttribute("autocomplete", authModalTab === "signup" ? "new-password" : "current-password");
+      }
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        if (authModalTab === "signup") {
+          submitBtn.textContent = "CRIAR CONTA E SINCRONIZAR";
+        } else if (authModalTab === "reset") {
+          submitBtn.textContent = "ENVIAR E-MAIL DE REDEFINIÇÃO";
+        } else {
+          submitBtn.textContent = "ENTRAR NA CONTA";
+        }
+      }
+      return;
+    }
+
+    loggedOutView.style.display = "none";
+    loggedInView.style.display = "flex";
+
+    const emailEl = document.getElementById("auth-account-email");
+    const nameInput = document.getElementById("auth-profile-name-input");
+    const migrateBox = document.getElementById("auth-migrate-box");
+    const migrateText = document.getElementById("auth-migrate-text");
+
+    if (emailEl) {
+      emailEl.textContent = auth.user?.email || auth.displayName || "CONTA CONECTADA";
+    }
+    if (nameInput && document.activeElement !== nameInput) {
+      nameInput.value = auth.displayName || "";
+    }
+
+    const unmigrated = getUnmigratedGuestCharacters(auth.user?.id);
+    if (migrateBox) {
+      if (unmigrated.length > 0) {
+        migrateBox.style.display = "block";
+        if (migrateText) {
+          migrateText.textContent = `Você possui ${unmigrated.length} ficha(s) salva(s) localmente neste dispositivo que ainda não foram enviadas para esta conta.`;
+        }
+      } else {
+        migrateBox.style.display = "none";
+      }
+    }
+  }
+
+  function openAuthModal(initialTab = null) {
+    if (initialTab === "login" || initialTab === "signup" || initialTab === "reset") {
+      authModalTab = initialTab;
+    }
+    setAuthModalFeedback("");
+    renderAuthModal();
+    const modal = document.getElementById("modal-auth");
+    if (modal) openModalWithFocus(modal, "#auth-input-email");
+  }
+
+  function closeAuthModal() {
+    const modal = document.getElementById("modal-auth");
+    if (modal) closeModalWithFocus(modal);
+  }
+
+  function formatMiniDiceRow(roll) {
+    const dice = Array.isArray(roll?.dice) ? roll.dice : [];
+    if (dice.length === 0) return "";
+    return `
+      <div class="roll-feed-dice-row">
+        ${dice.map((d) => {
+          const val = Number(d?.val ?? d?.value ?? 0);
+          const isHit = Boolean(d?.isHit) || val >= 5;
+          const isAnarchy = Boolean(d?.isAnarchy);
+          const isOne = val === 1;
+          const classes = [
+            "roll-mini-die",
+            isHit ? "is-hit" : "",
+            isAnarchy ? "is-anarchy" : "",
+            isOne ? "is-one" : ""
+          ].filter(Boolean).join(" ");
+          const title = isAnarchy ? `Dado de Anarquia: ${val}` : `D6: ${val}`;
+          return `<span class="${classes}" title="${title}">${val}${isAnarchy ? "A" : ""}</span>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderRollsFeedHtml(rolls = []) {
+    if (!Array.isArray(rolls) || rolls.length === 0) {
+      return `<div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim); padding: 0.65rem 0;">// Nenhuma rolagem registrada nesta campanha ainda. Use o botão ROLAR DADOS (D6) com uma ficha desta campanha selecionada.</div>`;
+    }
+
+    return rolls.map((roll) => {
+      const isGlitch = Boolean(roll.isGlitch || roll.isAnarchyGlitch);
+      const isExploit = Boolean(roll.isAnarchyExploit);
+      const isSecret = Boolean(roll.isGmSecret);
+      const itemClasses = [
+        "roll-feed-item",
+        isGlitch ? "has-glitch" : "",
+        isExploit ? "has-exploit" : "",
+        isSecret ? "is-secret-roll" : ""
+      ].filter(Boolean).join(" ");
+
+      const charLabel = roll.characterAlias ? ` (${escapeHtml(roll.characterAlias)})` : "";
+      const statusTags = [
+        roll.specUsed ? `<span class="sys-tag" style="color: var(--term-cyan); font-size: 0.6rem;">ESP: ${escapeHtml(roll.specName || "+2D")}</span>` : "",
+        roll.useEdgePreRoll ? `<span class="sys-tag" style="color: var(--term-amber); font-size: 0.6rem;">TRUNFO +3D</span>` : "",
+        roll.isEdgeReroll ? `<span class="sys-tag" style="color: var(--term-amber); font-size: 0.6rem;">RERROLAGEM TRUNFO</span>` : "",
+        isSecret ? `<span class="sys-tag" style="color: var(--term-amber-bright); font-size: 0.6rem;">ROLAGEM SECRETA DO MESTRE</span>` : "",
+        isGlitch ? `<span class="sys-tag" style="color: var(--term-red-bright); font-size: 0.6rem;">${roll.useAnarchyDie ? "COMPLICAÇÃO ANARQUIA" : "FALHA"}</span>` : "",
+        isExploit ? `<span class="sys-tag" style="color: var(--term-cyan); font-size: 0.6rem;">PROEZA (5/6 NA ANARQUIA)</span>` : ""
+      ].filter(Boolean).join(" ");
+
+      return `
+        <div class="${itemClasses}">
+          <div class="roll-feed-top">
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+              <strong style="color: var(--text-bright); font-size: 0.84rem;">${escapeHtml(roll.rollerName || "Runner")}${charLabel}</strong>
+              <span style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--term-green);">// ${escapeHtml(roll.rollTitle || "Rolagem D6")} (${Number(roll.poolSize) || 0}d6)</span>
+              ${statusTags}
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.55rem;">
+              <span class="sys-tag" style="color: ${roll.hits > 0 ? "var(--term-green-bright)" : "var(--text-muted)"}; font-weight: 700;">
+                ${Number(roll.hits) || 0} ACERTO${Number(roll.hits) === 1 ? "" : "S"}
+              </span>
+              <span style="font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-dim);">${escapeHtml(roll.timestamp || "")}</span>
+            </div>
+          </div>
+          ${formatMiniDiceRow(roll)}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderGmRosterHtml(gmRoster = [], campaignId) {
+    const players = (Array.isArray(gmRoster) ? gmRoster : []).filter(m => m.role !== "gm");
+    if (players.length === 0) {
+      return `<div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim); padding: 0.5rem 0;">// Nenhum jogador entrou nesta campanha ainda. Copie e envie o link de convite acima.</div>`;
+    }
+
+    return `<div class="gm-players-grid">${players.map((member) => {
+      const ch = member.character;
+      const derived = ch ? calculateDerivedStats(ch) : null;
+      const physMax = derived?.physMax ?? 9;
+      const physDmg = Number(ch?.condition?.physicalDamage) || 0;
+      const stunMax = derived?.stunMax ?? 9;
+      const stunDmg = Number(ch?.condition?.stunDamage) || 0;
+      const armorMax = derived?.armorMax ?? 0;
+      const armorDmg = Number(ch?.condition?.armorDamage) || 0;
+      const armorRem = Math.max(0, armorMax - armorDmg);
+      const edgeCur = ch?.condition?.edgeCurrent ?? (ch?.attributes?.edg?.base ?? 1);
+      const edgeMax = ch?.attributes?.edg?.base ?? 6;
+      const plotPts = Number(ch?.character?.plotPoints) || 0;
+      const woundPenalty = derived?.woundPenalty ?? 0;
+      const charTitle = ch
+        ? escapeHtml(ch.character?.alias || ch.character?.name || "Runner sem nome")
+        : (member.characterAlias || member.characterName ? escapeHtml(member.characterAlias || member.characterName) : "Sem ficha vinculada");
+      const charSub = ch
+        ? `${escapeHtml(ch.character?.metatype || "Humano")}${ch.character?.archetype ? ` // ${escapeHtml(ch.character.archetype)}` : ""}`
+        : "Jogador ainda não vinculou uma ficha";
+
+      return `
+        <div class="gm-player-card">
+          <div class="gm-player-header">
+            <div>
+              <div style="font-family: var(--font-tech); font-size: 0.66rem; color: var(--term-green); letter-spacing: 0.08em;">
+                JOGADOR: ${escapeHtml(member.playerName || "Runner")}
+              </div>
+              <div style="font-family: var(--font-heading); font-size: 1.05rem; font-weight: 700; color: var(--text-bright); margin-top: 0.1rem;">
+                ${charTitle}
+              </div>
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted);">
+                ${charSub}
+              </div>
+            </div>
+            <span class="sys-tag" style="color: ${woundPenalty < 0 ? "var(--term-red-bright)" : "var(--term-green)"}; font-size: 0.62rem;">
+              FERIM: ${woundPenalty}
+            </span>
+          </div>
+
+          ${ch ? `
+            <div class="gm-player-metrics">
+              <div class="gm-mini-stat">
+                <span class="m-lbl">FÍSICO</span>
+                <span class="m-val" style="color: var(--term-red-bright);">${physDmg}/${physMax}</span>
+              </div>
+              <div class="gm-mini-stat">
+                <span class="m-lbl">ATORD.</span>
+                <span class="m-val" style="color: var(--term-cyan);">${stunDmg}/${stunMax}</span>
+              </div>
+              <div class="gm-mini-stat">
+                <span class="m-lbl">ARMADURA</span>
+                <span class="m-val" style="color: var(--term-amber);">${armorRem}/${armorMax}</span>
+              </div>
+              <div class="gm-mini-stat">
+                <span class="m-lbl">TRUNFO</span>
+                <span class="m-val" style="color: var(--term-green);">${edgeCur}/${edgeMax}</span>
+              </div>
+              <div class="gm-mini-stat">
+                <span class="m-lbl">TRAMA</span>
+                <span class="m-val" style="color: var(--term-purple);">${plotPts}</span>
+              </div>
+              <div class="gm-mini-stat">
+                <span class="m-lbl">KARMA</span>
+                <span class="m-val">${Number(ch.character?.karma) || 0}</span>
+              </div>
+            </div>
+          ` : ""}
+
+          <div style="display: flex; gap: 0.45rem; justify-content: flex-end; flex-wrap: wrap; margin-top: auto;">
+            ${ch ? `
+              <button type="button" class="btn-term btn-term-sm btn-term-primary btn-gm-open-sheet"
+                data-member-user-id="${escapeHtml(member.userId)}"
+                data-char-id="${escapeHtml(member.characterId)}">
+                ABRIR / EDITAR FICHA
+              </button>
+            ` : ""}
+            <button type="button" class="btn-term btn-term-sm btn-term-danger btn-gm-remove-player"
+              data-campaign-id="${escapeHtml(campaignId)}"
+              data-member-user-id="${escapeHtml(member.userId)}"
+              data-player-name="${escapeHtml(member.playerName || "Jogador")}">
+              REMOVER
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("")}</div>`;
+  }
+
+  function renderCampaignsTab() {
+    const auth = getCloudAuthState();
+    const loggedOutBox = document.getElementById("campaigns-logged-out-box");
+    const loggedInBox = document.getElementById("campaigns-logged-in-box");
+    if (!loggedOutBox || !loggedInBox) return;
+
+    if (!auth.isAuthenticated) {
+      loggedOutBox.style.display = "block";
+      loggedInBox.style.display = "none";
+      return;
+    }
+
+    loggedOutBox.style.display = "none";
+    loggedInBox.style.display = "block";
+
+    const listEl = document.getElementById("campaigns-list-container");
+    const detailEl = document.getElementById("campaign-detail-container");
+    const snap = getCampaignStateSnapshot();
+
+    if (listEl) {
+      if (!snap.campaigns || snap.campaigns.length === 0) {
+        listEl.innerHTML = `<div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim);">// Você ainda não participa de nenhuma campanha. Crie uma mesa como Mestre ou cole um link de convite acima.</div>`;
+      } else {
+        listEl.innerHTML = snap.campaigns.map((camp) => {
+          const isActive = camp.campaign_id === snap.selectedCampaignId;
+          const isGm = camp.my_role === "gm";
+          return `
+            <button type="button" class="campaign-select-card ${isActive ? "active" : ""}" data-campaign-id="${escapeHtml(camp.campaign_id)}">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;">
+                <span class="campaign-card-title">${escapeHtml(camp.name || "Campanha")}</span>
+                <span class="sys-tag" style="color: ${isGm ? "var(--term-amber)" : "var(--term-green)"}; font-size: 0.6rem;">
+                  ${isGm ? "MESTRE" : "JOGADOR"}
+                </span>
+              </div>
+              <div class="campaign-card-meta">
+                <span>Mestre: ${escapeHtml(camp.gm_name || "---")}</span>
+                <span>${Number(camp.member_count) || 1} participante(s)</span>
+              </div>
+            </button>
+          `;
+        }).join("");
+      }
+    }
+
+    if (detailEl) {
+      const camp = snap.selectedCampaign;
+      if (!camp) {
+        detailEl.innerHTML = "";
+        return;
+      }
+
+      const isGm = camp.my_role === "gm";
+      const inviteLink = camp.invite_code ? buildCampaignInviteLink(camp.invite_code) : "";
+      const myRoster = store.getRoster();
+
+      const gmControlsHtml = isGm ? `
+        <div class="term-panel bracket-box" style="margin-top: 1.1rem;">
+          <div class="term-panel-header">
+            <div class="term-panel-title">
+              <span class="prefix">05.4</span> Link de Convite &amp; Visão do Mestre
+            </div>
+            <span class="sys-tag" style="color: var(--term-amber);">MODO MESTRE ATIVO</span>
+          </div>
+          <div class="term-panel-body" style="display: flex; flex-direction: column; gap: 0.9rem;">
+            <div class="campaign-invite-box">
+              <span style="font-family: var(--font-tech); font-size: 0.66rem; color: var(--text-muted);">CONVITE:</span>
+              <span class="campaign-invite-url" title="${escapeHtml(inviteLink)}">${escapeHtml(inviteLink)}</span>
+              <button type="button" class="btn-term btn-term-sm btn-term-primary btn-copy-campaign-link" data-link="${escapeHtml(inviteLink)}">COPIAR LINK</button>
+              <button type="button" class="btn-term btn-term-sm btn-regen-campaign-link" data-campaign-id="${escapeHtml(camp.campaign_id)}" title="Gerar um novo link e invalidar o anterior">RENOVAR LINK</button>
+            </div>
+
+            <div>
+              <div class="field-label" style="margin-bottom: 0.5rem;">RUNNERS NA MESA (VISÍVEL E EDITÁVEL APENAS PELO MESTRE)</div>
+              ${renderGmRosterHtml(snap.gmRoster, camp.campaign_id)}
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; padding-top: 0.45rem; border-top: 1px dashed var(--border-panel);">
+              <button type="button" class="btn-term btn-term-sm btn-term-danger btn-delete-campaign" data-campaign-id="${escapeHtml(camp.campaign_id)}" data-campaign-name="${escapeHtml(camp.name || "")}">
+                ENCERRAR E EXCLUIR CAMPANHA
+              </button>
+            </div>
+          </div>
+        </div>
+      ` : `
+        <div class="term-panel bracket-box" style="margin-top: 1.1rem;">
+          <div class="term-panel-header">
+            <div class="term-panel-title">
+              <span class="prefix">05.4</span> Minha Participação na Mesa
+            </div>
+            <span class="sys-tag" style="color: var(--term-green);">MESTRE: ${escapeHtml(camp.gm_name || "---")}</span>
+          </div>
+          <div class="term-panel-body" style="display: flex; justify-content: space-between; align-items: flex-end; gap: 0.85rem; flex-wrap: wrap;">
+            <div class="field-block" style="margin: 0; flex: 1; min-width: 220px;">
+              <div class="field-label">MINHA FICHA VINCULADA NESTA CAMPANHA (PRIVADA PARA OUTROS JOGADORES)</div>
+              <select id="select-campaign-my-char" class="field-input" data-campaign-id="${escapeHtml(camp.campaign_id)}">
+                <option value="">— Nenhuma ficha vinculada —</option>
+                ${myRoster.map((c) => {
+                  const label = c.character?.alias || c.character?.name || "Runner sem nome";
+                  const selectedAttr = camp.my_character_id === c.id ? "selected" : "";
+                  return `<option value="${escapeHtml(c.id)}" ${selectedAttr}>${escapeHtml(label)}</option>`;
+                }).join("")}
+              </select>
+            </div>
+            <button type="button" class="btn-term btn-term-sm btn-term-danger btn-leave-campaign" data-campaign-id="${escapeHtml(camp.campaign_id)}" data-campaign-name="${escapeHtml(camp.name || "")}">
+              SAIR DA CAMPANHA
+            </button>
+          </div>
+        </div>
+      `;
+
+      detailEl.innerHTML = `
+        ${gmControlsHtml}
+        <div class="term-panel bracket-box" style="margin-top: 1.1rem;">
+          <div class="term-panel-header">
+            <div class="term-panel-title">
+              <span class="prefix">05.5</span> Feed de Rolagens em Tempo Real
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span class="sys-tag" style="color: var(--term-green);">${snap.campaignRolls.length} REGISTRO(S)</span>
+              <button type="button" id="btn-campaign-open-dice" class="btn-term btn-term-sm btn-term-primary">ROLAR DADOS (D6)</button>
+            </div>
+          </div>
+          <div class="term-panel-body">
+            <div class="campaign-rolls-feed">
+              ${renderRollsFeedHtml(snap.campaignRolls)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function openInviteModal(invitePreview) {
+    const modal = document.getElementById("modal-campaign-invite");
+    if (!modal || !invitePreview) return;
+
+    const codeSub = document.getElementById("invite-code-subtitle");
+    const campName = document.getElementById("invite-campaign-name");
+    const campGm = document.getElementById("invite-campaign-gm");
+    const campDesc = document.getElementById("invite-campaign-desc");
+    const charSelect = document.getElementById("select-invite-character");
+
+    modal.setAttribute("data-invite-code", invitePreview.invite_code || "");
+    if (codeSub) codeSub.textContent = `CÓDIGO DO CONVITE: ${invitePreview.invite_code || "---"}`;
+    if (campName) campName.textContent = invitePreview.name || "Campanha Shadowrun";
+    if (campGm) campGm.textContent = `Mestre: ${invitePreview.gm_name || "Desconhecido"}`;
+    if (campDesc) campDesc.textContent = invitePreview.description || "";
+
+    if (charSelect) {
+      const roster = store.getRoster();
+      const activeId = store.getActiveId();
+      charSelect.innerHTML = `
+        ${roster.map((c) => {
+          const label = c.character?.alias || c.character?.name || "Runner sem nome";
+          const selectedAttr = c.id === activeId ? "selected" : "";
+          return `<option value="${escapeHtml(c.id)}" ${selectedAttr}>${escapeHtml(label)}</option>`;
+        }).join("")}
+        <option value="">Sem ficha vinculada por enquanto</option>
+      `;
+    }
+
+    openModalWithFocus(modal, "#select-invite-character");
+  }
+
+  function closeInviteModal() {
+    const modal = document.getElementById("modal-campaign-invite");
+    if (modal) closeModalWithFocus(modal);
   }
 
 
@@ -4045,10 +6329,613 @@
   let rainColorPrimary = "#00ff66";
   let rainColorDim = "rgba(0, 255, 102, 0.65)";
 
+  let activeHandledCloudUserId = null;
+  let cloudListenersInitialized = false;
+
+  function translateAuthError(err) {
+    const msg = String(err?.message || err || "");
+    const low = msg.toLowerCase();
+    if (low.includes("invalid login credentials")) return "E-mail ou senha incorretos.";
+    if (low.includes("user already registered")) return "Este e-mail já está cadastrado.";
+    if (low.includes("password should be at least")) return "A senha deve ter no mínimo 6 caracteres.";
+    if (low.includes("email not confirmed")) return "Confirme seu e-mail no link enviado para sua caixa de entrada antes de entrar.";
+    if (low.includes("rate limit")) return "Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.";
+    if (low.includes("unable to validate email")) return "Endereço de e-mail inválido.";
+    return msg || "Não foi possível completar a operação na nuvem.";
+  }
+
+  async function copyTextToClipboard(text) {
+    if (!text) return false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand("copy");
+      textarea.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function activateMainTab(tabName) {
+    const navBtn = document.querySelector(`.nav-link-btn[data-tab="${tabName}"]`);
+    if (navBtn) navBtn.click();
+  }
+
+  async function checkAndOpenPendingInvite() {
+    const pendingCode = getPendingInviteCode();
+    if (!pendingCode) return;
+
+    const auth = getCloudAuthState();
+    if (!auth.isAuthenticated) {
+      showToast(`Entre ou crie uma conta para aceitar o convite (${pendingCode})`, "info");
+      openAuthModal("login");
+      return;
+    }
+
+    try {
+      const preview = await previewInviteByCode(pendingCode);
+      openInviteModal(preview);
+    } catch (err) {
+      clearPendingInviteCode();
+      showToast(err.message || "Convite inválido ou expirado.", "error");
+    }
+  }
+
+  async function activateSignedInSession(authState) {
+    const userId = authState?.user?.id;
+    if (!userId) return;
+    activeHandledCloudUserId = userId;
+
+    let cloudChars = [];
+    let loadedFromCloud = true;
+    try {
+      cloudChars = await fetchCloudCharacters();
+    } catch (err) {
+      loadedFromCloud = false;
+      console.warn("[Cloud] Falha ao buscar fichas na nuvem:", err);
+      cloudChars = getCachedCloudRoster(userId);
+    }
+
+    if (loadedFromCloud && cloudChars.length === 0) {
+      const unmigrated = getUnmigratedGuestCharacters(userId);
+      if (unmigrated.length > 0) {
+        try {
+          const migrated = await migrateLegacyLocalCharacters(unmigrated);
+          if (migrated.length > 0) {
+            cloudChars = migrated;
+            markGuestMigrationHandled(userId);
+            showToast(`${migrated.length} ficha(s) local(is) sincronizada(s) com sua conta!`, "success");
+          }
+        } catch (err) {
+          console.warn("[Cloud] Migração automática falhou:", err);
+        }
+      }
+    }
+
+    store.activateCloudSessionRoster(userId, cloudChars);
+    syncAccountAndInspectUi();
+    renderAuthModal();
+    renderSheetsModal(store.getRoster(), store.getActiveId());
+
+    try {
+      await refreshCampaignData({ keepSelection: true });
+    } catch (err) {
+      console.warn("[Campaigns] Falha ao carregar campanhas:", err);
+    }
+
+    renderCampaignsTab();
+    if (!loadedFromCloud) {
+      showToast("Sem conexão estável: usando cópia local em cache da sua conta.", "info");
+    }
+
+    await checkAndOpenPendingInvite();
+  }
+
+  async function initCloudBootSequence() {
+    if (!cloudListenersInitialized) {
+      cloudListenersInitialized = true;
+
+      onCloudAuthChange(async (authState, eventName) => {
+        if (eventName === "SIGNED_OUT" || !authState.isAuthenticated) {
+          activeHandledCloudUserId = null;
+          resetCampaignState();
+          store.deactivateCloudSession();
+          syncAccountAndInspectUi();
+          renderAuthModal();
+          renderCampaignsTab();
+          renderSheetsModal(store.getRoster(), store.getActiveId());
+          return;
+        }
+
+        if (authState.isAuthenticated && authState.user?.id) {
+          if (activeHandledCloudUserId !== authState.user.id) {
+            await activateSignedInSession(authState);
+          } else {
+            syncAccountAndInspectUi();
+            renderAuthModal();
+          }
+        }
+      });
+
+      onCampaignStateChange(() => {
+        if (document.getElementById("tab-campaigns")?.classList.contains("active")) {
+          renderCampaignsTab();
+        }
+        if (document.getElementById("dice-campaign-bar")) {
+          syncAccountAndInspectUi();
+        }
+      });
+
+      setRemoteCharacterHandler((remoteChar) => {
+        const applied = store.applyRemoteCharacterUpdate(remoteChar);
+        if (applied && !store.isGmInspecting()) {
+          showToast("O Mestre atualizou sua ficha em tempo real", "info");
+        }
+      });
+    }
+
+    const authState = await initCloudAuth();
+    syncAccountAndInspectUi();
+    renderAuthModal();
+
+    if (authState.isAuthenticated && authState.user?.id) {
+      await activateSignedInSession(authState);
+    } else {
+      renderCampaignsTab();
+      await checkAndOpenPendingInvite();
+    }
+  }
+
+  function setupAuthModalListeners() {
+    document.getElementById("btn-header-auth")?.addEventListener("click", () => openAuthModal());
+    document.getElementById("btn-campaigns-open-auth")?.addEventListener("click", () => openAuthModal("login"));
+    document.getElementById("btn-close-auth-modal")?.addEventListener("click", closeAuthModal);
+    document.getElementById("btn-close-auth-modal-footer")?.addEventListener("click", closeAuthModal);
+
+    document.getElementById("tab-btn-auth-login")?.addEventListener("click", () => setAuthModalTab("login"));
+    document.getElementById("tab-btn-auth-signup")?.addEventListener("click", () => setAuthModalTab("signup"));
+    document.getElementById("tab-btn-auth-reset")?.addEventListener("click", () => setAuthModalTab("reset"));
+
+    const emailInput = document.getElementById("auth-input-email");
+    const passInput = document.getElementById("auth-input-password");
+    const nameInput = document.getElementById("auth-input-name");
+    const submitBtn = document.getElementById("btn-auth-submit");
+
+    const handleAuthSubmit = async () => {
+      const mode = getAuthModalTab();
+      const email = (emailInput?.value || "").trim();
+      const password = passInput?.value || "";
+      const displayName = (nameInput?.value || "").trim();
+
+      if (!email || !email.includes("@")) {
+        setAuthModalFeedback("Informe um endereço de e-mail válido.", "error");
+        emailInput?.focus();
+        return;
+      }
+      if (mode !== "reset" && password.length < 6) {
+        setAuthModalFeedback("A senha deve ter pelo menos 6 caracteres.", "error");
+        passInput?.focus();
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "CONECTANDO...";
+      }
+      setAuthModalFeedback("");
+
+      try {
+        if (mode === "signup") {
+          const res = await signUpCloud(email, password, displayName);
+          if (passInput) passInput.value = "";
+          if (res.needsEmailConfirmation) {
+            setAuthModalFeedback("Conta criada! Verifique sua caixa de entrada e clique no link de confirmação para entrar.", "success");
+          } else {
+            closeAuthModal();
+            showToast("Conta criada e conectada à nuvem!", "success");
+          }
+        } else if (mode === "reset") {
+          await sendCloudPasswordReset(email);
+          setAuthModalFeedback("E-mail de redefinição enviado! Verifique sua caixa de entrada ou spam.", "success");
+        } else {
+          await signInCloud(email, password);
+          if (passInput) passInput.value = "";
+          closeAuthModal();
+          showToast("Conectado à nuvem!", "success");
+        }
+      } catch (err) {
+        setAuthModalFeedback(translateAuthError(err), "error");
+      } finally {
+        renderAuthModal();
+      }
+    };
+
+    submitBtn?.addEventListener("click", handleAuthSubmit);
+    [emailInput, passInput, nameInput].forEach((el) => {
+      el?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleAuthSubmit();
+        }
+      });
+    });
+
+    document.getElementById("btn-auth-save-name")?.addEventListener("click", async () => {
+      const profileInput = document.getElementById("auth-profile-name-input");
+      const newName = (profileInput?.value || "").trim();
+      if (!newName) {
+        showToast("Informe um apelido válido.", "error");
+        return;
+      }
+      try {
+        await updateCloudDisplayName(newName);
+        syncAccountAndInspectUi();
+        await refreshCampaignData({ keepSelection: true }).catch(() => {});
+        renderCampaignsTab();
+        showToast("Nome de exibição atualizado!", "success");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      }
+    });
+
+    document.getElementById("btn-auth-migrate-local")?.addEventListener("click", async () => {
+      const auth = getCloudAuthState();
+      const userId = auth.user?.id;
+      if (!userId) return;
+      const btn = document.getElementById("btn-auth-migrate-local");
+      const unmigrated = getUnmigratedGuestCharacters(userId);
+      if (unmigrated.length === 0) {
+        renderAuthModal();
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "ENVIANDO...";
+      }
+      try {
+        const migrated = await migrateLegacyLocalCharacters(unmigrated);
+        markGuestMigrationHandled(userId);
+        const updatedCloud = await fetchCloudCharacters();
+        store.activateCloudSessionRoster(userId, updatedCloud);
+        renderAuthModal();
+        renderSheetsModal(store.getRoster(), store.getActiveId());
+        renderCampaignsTab();
+        showToast(`${migrated.length} ficha(s) local(is) enviada(s) para a nuvem!`, "success");
+      } catch (err) {
+        showToast(`Erro ao importar fichas locais: ${err.message}`, "error");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "IMPORTAR PARA A NUVEM";
+        }
+      }
+    });
+
+    document.getElementById("btn-auth-signout")?.addEventListener("click", async () => {
+      const confirmed = await openDialogModal({
+        mode: "confirm",
+        title: "Sair da Conta",
+        message: "Deseja desconectar sua conta neste dispositivo? Suas fichas e campanhas continuam salvas na nuvem.",
+        confirmLabel: "SAIR DA CONTA",
+        danger: true
+      });
+      if (!confirmed) return;
+      await signOutCloud();
+      closeAuthModal();
+      showToast("Desconectado da nuvem.", "info");
+    });
+  }
+
+  function setupInviteModalListeners() {
+    document.getElementById("btn-close-invite-modal")?.addEventListener("click", () => {
+      clearPendingInviteCode();
+      closeInviteModal();
+    });
+    document.getElementById("btn-invite-cancel")?.addEventListener("click", () => {
+      clearPendingInviteCode();
+      closeInviteModal();
+    });
+    document.getElementById("btn-invite-confirm")?.addEventListener("click", async () => {
+      const modal = document.getElementById("modal-campaign-invite");
+      const inviteCode = modal?.getAttribute("data-invite-code") || "";
+      const charId = document.getElementById("select-invite-character")?.value || null;
+      const confirmBtn = document.getElementById("btn-invite-confirm");
+      if (!inviteCode) return;
+
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "ENTRANDO...";
+      }
+      try {
+        await acceptCampaignInvite(inviteCode, charId || null);
+        const joinInput = document.getElementById("input-join-campaign-code");
+        if (joinInput) joinInput.value = "";
+        closeInviteModal();
+        activateMainTab("campaigns");
+        renderCampaignsTab();
+        showToast("Você entrou na campanha com sucesso!", "success");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      } finally {
+        if (confirmBtn) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "ENTRAR NA CAMPANHA";
+        }
+      }
+    });
+  }
+
+  function setupCampaignsTabListeners() {
+    document.getElementById("btn-header-campaigns")?.addEventListener("click", () => {
+      activateMainTab("campaigns");
+    });
+
+    document.getElementById("btn-exit-gm-inspect")?.addEventListener("click", () => {
+      store.exitGmInspectMode();
+      syncAccountAndInspectUi();
+      activateMainTab("campaigns");
+      renderCampaignsTab();
+      showToast("Modo Mestre encerrado. Retornando às suas fichas.", "info");
+    });
+
+    document.getElementById("btn-refresh-campaigns")?.addEventListener("click", async () => {
+      try {
+        await refreshCampaignData({ keepSelection: true });
+        renderCampaignsTab();
+        showToast("Campanhas e mesa atualizadas.", "info");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      }
+    });
+
+    const handleCreateCampaign = async () => {
+      const nameInput = document.getElementById("input-new-campaign-name");
+      const createBtn = document.getElementById("btn-create-campaign");
+      const name = (nameInput?.value || "").trim();
+      if (!name) {
+        showToast("Informe o nome da campanha.", "error");
+        nameInput?.focus();
+        return;
+      }
+      if (createBtn) {
+        createBtn.disabled = true;
+        createBtn.textContent = "CRIANDO...";
+      }
+      try {
+        await createCampaignAndSelect(name);
+        if (nameInput) nameInput.value = "";
+        renderCampaignsTab();
+        showToast("Campanha criada! Copie o link de convite para os jogadores.", "success");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      } finally {
+        if (createBtn) {
+          createBtn.disabled = false;
+          createBtn.textContent = "+ CRIAR MESA";
+        }
+      }
+    };
+
+    document.getElementById("btn-create-campaign")?.addEventListener("click", handleCreateCampaign);
+    document.getElementById("input-new-campaign-name")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleCreateCampaign();
+      }
+    });
+
+    const handleJoinLookup = async () => {
+      const codeInput = document.getElementById("input-join-campaign-code");
+      const lookupBtn = document.getElementById("btn-join-campaign-lookup");
+      const raw = (codeInput?.value || "").trim();
+      if (!raw) {
+        showToast("Cole o link ou código SR-... da campanha.", "error");
+        codeInput?.focus();
+        return;
+      }
+      if (lookupBtn) {
+        lookupBtn.disabled = true;
+        lookupBtn.textContent = "BUSCANDO...";
+      }
+      try {
+        const preview = await previewInviteByCode(raw);
+        openInviteModal(preview);
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      } finally {
+        if (lookupBtn) {
+          lookupBtn.disabled = false;
+          lookupBtn.textContent = "ENTRAR NA MESA";
+        }
+      }
+    };
+
+    document.getElementById("btn-join-campaign-lookup")?.addEventListener("click", handleJoinLookup);
+    document.getElementById("input-join-campaign-code")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleJoinLookup();
+      }
+    });
+
+    const tabEl = document.getElementById("tab-campaigns");
+    tabEl?.addEventListener("click", async (e) => {
+      const target = e.target;
+
+      const card = target.closest(".campaign-select-card");
+      if (card) {
+        const campId = card.getAttribute("data-campaign-id");
+        if (campId) {
+          await selectCampaign(campId);
+          renderCampaignsTab();
+        }
+        return;
+      }
+
+      const copyBtn = target.closest(".btn-copy-campaign-link");
+      if (copyBtn) {
+        const link = copyBtn.getAttribute("data-link") || "";
+        const copied = await copyTextToClipboard(link);
+        if (copied) {
+          showToast("Link de convite copiado!", "success");
+        } else {
+          await openDialogModal({
+            mode: "prompt",
+            title: "Link de Convite da Campanha",
+            message: "Copie o link abaixo e envie para seus jogadores:",
+            defaultValue: link,
+            confirmLabel: "FECHAR"
+          });
+        }
+        return;
+      }
+
+      const regenBtn = target.closest(".btn-regen-campaign-link");
+      if (regenBtn) {
+        const campId = regenBtn.getAttribute("data-campaign-id");
+        if (!campId) return;
+        const ok = await openDialogModal({
+          mode: "confirm",
+          title: "Gerar Novo Link de Convite",
+          message: "O link anterior deixará de funcionar imediatamente para novos convites. Deseja continuar?",
+          confirmLabel: "RENOVAR LINK"
+        });
+        if (!ok) return;
+        try {
+          await regenerateInviteForCampaign(campId);
+          renderCampaignsTab();
+          showToast("Novo link de convite gerado!", "success");
+        } catch (err) {
+          showToast(translateAuthError(err), "error");
+        }
+        return;
+      }
+
+      const gmOpenBtn = target.closest(".btn-gm-open-sheet");
+      if (gmOpenBtn) {
+        const userId = gmOpenBtn.getAttribute("data-member-user-id");
+        const charId = gmOpenBtn.getAttribute("data-char-id");
+        const snap = getCampaignStateSnapshot();
+        const member = snap.gmRoster.find(m => m.userId === userId || m.characterId === charId);
+        if (member && member.character) {
+          store.enterGmInspectMode(member.character, {
+            campaignId: snap.selectedCampaignId,
+            playerName: member.playerName,
+            characterId: member.characterId,
+            characterAlias: member.characterAlias,
+            characterName: member.characterName
+          });
+          syncAccountAndInspectUi();
+          activateMainTab("overview");
+          showToast(`Modo Mestre // Editando ficha de ${member.playerName}`, "info");
+        }
+        return;
+      }
+
+      const gmRemoveBtn = target.closest(".btn-gm-remove-player");
+      if (gmRemoveBtn) {
+        const campId = gmRemoveBtn.getAttribute("data-campaign-id");
+        const memberUserId = gmRemoveBtn.getAttribute("data-member-user-id");
+        const playerName = gmRemoveBtn.getAttribute("data-player-name") || "este jogador";
+        const ok = await openDialogModal({
+          mode: "confirm",
+          title: "Remover Jogador",
+          message: `Remover "${playerName}" desta campanha? A ficha dele continua salva na conta pessoal dele, mas você perderá acesso a ela.`,
+          confirmLabel: "REMOVER",
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await removePlayerFromSelectedCampaign(campId, memberUserId);
+          renderCampaignsTab();
+          showToast("Jogador removido da campanha.", "info");
+        } catch (err) {
+          showToast(translateAuthError(err), "error");
+        }
+        return;
+      }
+
+      const delCampBtn = target.closest(".btn-delete-campaign");
+      if (delCampBtn) {
+        const campId = delCampBtn.getAttribute("data-campaign-id");
+        const campName = delCampBtn.getAttribute("data-campaign-name") || "esta campanha";
+        const ok = await openDialogModal({
+          mode: "confirm",
+          title: "Excluir Campanha",
+          message: `Excluir permanentemente a campanha "${campName}" e todo o histórico de rolagens da mesa? As fichas individuais dos jogadores não serão apagadas.`,
+          confirmLabel: "EXCLUIR CAMPANHA",
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await deleteSelectedCampaign(campId);
+          renderCampaignsTab();
+          showToast("Campanha excluída.", "info");
+        } catch (err) {
+          showToast(translateAuthError(err), "error");
+        }
+        return;
+      }
+
+      const leaveCampBtn = target.closest(".btn-leave-campaign");
+      if (leaveCampBtn) {
+        const campId = leaveCampBtn.getAttribute("data-campaign-id");
+        const campName = leaveCampBtn.getAttribute("data-campaign-name") || "esta campanha";
+        const ok = await openDialogModal({
+          mode: "confirm",
+          title: "Sair da Campanha",
+          message: `Deseja sair de "${campName}"? Sua ficha continua segura na sua conta.`,
+          confirmLabel: "SAIR DA MESA",
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await leaveSelectedCampaign(campId);
+          renderCampaignsTab();
+          showToast("Você saiu da campanha.", "info");
+        } catch (err) {
+          showToast(translateAuthError(err), "error");
+        }
+        return;
+      }
+
+      if (target.id === "btn-campaign-open-dice" || target.closest("#btn-campaign-open-dice")) {
+        document.getElementById("btn-header-dice")?.click();
+      }
+    });
+
+    tabEl?.addEventListener("change", async (e) => {
+      const selectEl = e.target.closest("#select-campaign-my-char");
+      if (!selectEl) return;
+      const campId = selectEl.getAttribute("data-campaign-id");
+      const charId = selectEl.value || null;
+      try {
+        await changeMyCampaignCharacter(campId, charId);
+        renderCampaignsTab();
+        showToast("Ficha vinculada atualizada na campanha!", "success");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      }
+    });
+  }
+
   function bootTerminal() {
     try {
       // Define o título da aba no navegador dinamicamente para não gerar prévias indesejadas em links
       document.title = "Terminal Clandestino de Gerenciamento de Runner — Shadowrun: Anarchy";
+
+      captureInviteFromUrl();
 
       // Aplica o tema imediatamente para evitar piscar cores incorretas
       currentThemeConfig = loadSavedTheme();
@@ -4068,10 +6955,14 @@
       setupThemeControls();
       setupArmorControls();
       setupModals();
+      setupAuthModalListeners();
+      setupInviteModalListeners();
+      setupCampaignsTabListeners();
       setupDelegatedEvents();
       initCyberSelects();
       setupMatrixRain();
       registerServiceWorker();
+      initCloudBootSequence();
       console.log("[SRA Terminal] Clandestine OS online and fully interactive.");
     } catch (err) {
       console.error("[SRA Terminal] Initialization error:", err);
@@ -4193,6 +7084,13 @@
 
       if (status === "saving") {
         footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-amber"></span><span style="color: var(--term-amber);">GRAVANDO...</span>`;
+      } else if (status === "saving_cloud") {
+        footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-amber"></span><span style="color: var(--term-amber);">SINCRONIZANDO NUVEM...</span>`;
+      } else if (status === "cloud_saved") {
+        const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+        footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-green"></span><span style="color: var(--term-green-bright);">SINCRONIZADO NA NUVEM (${timeStr})</span>`;
+      } else if (status === "offline") {
+        footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-amber"></span><span style="color: var(--term-amber);">CACHE LOCAL (OFFLINE)</span>`;
       } else if (status === "saved") {
         const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
         footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-green"></span><span style="color: var(--text-bright);">SALVO ÀS ${timeStr}</span>`;
@@ -4235,11 +7133,23 @@
       }
     };
 
-    document.getElementById("btn-header-export")?.addEventListener("click", triggerExport);
     document.getElementById("btn-modal-export")?.addEventListener("click", triggerExport);
 
     // Importar ficha em JSON
     const fileInput = document.getElementById("file-import-input");
+    const finalizeImportedCharacter = (parsedData) => {
+      if (!isValidUuid(parsedData.id)) {
+        if (parsedData.id) parsedData._legacyId = String(parsedData.id);
+        parsedData.id = generateCharacterUuid();
+      }
+      delete parsedData._ownerId;
+      saveCharacter(parsedData);
+      store.switchCharacter(parsedData.id);
+      if (isCloudSessionActive()) {
+        store.pushCharacterToCloud(JSON.parse(JSON.stringify(parsedData)), { isGmEdit: false });
+      }
+    };
+
     const triggerImportClick = async () => {
       if (window.electronAPI && typeof window.electronAPI.importCharacter === "function") {
         const res = await window.electronAPI.importCharacter();
@@ -4251,11 +7161,7 @@
               return;
             }
             const parsedData = migrateCharacterData(res.data);
-            if (!parsedData.id) {
-              parsedData.id = `char_imp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-            }
-            saveCharacter(parsedData);
-            store.switchCharacter(parsedData.id);
+            finalizeImportedCharacter(parsedData);
             showToast(`RUNNER IMPORTADO // ${parsedData.character.alias || parsedData.character.name}`, "success");
           } catch (err) {
             showToast(`ERRO AO IMPORTAR: ${err.message}`, "error");
@@ -4268,7 +7174,6 @@
       fileInput?.click();
     };
 
-    document.getElementById("btn-header-import")?.addEventListener("click", triggerImportClick);
     document.getElementById("btn-modal-import")?.addEventListener("click", triggerImportClick);
 
     fileInput?.addEventListener("change", async (e) => {
@@ -4276,51 +7181,90 @@
       if (!file) return;
 
       try {
-        const confirmed = window.confirm(
-          "CONFIRMAR IMPORTAÇÃO DE FICHA:\n\nA ficha do arquivo será adicionada à sua coleção de fichas sem apagar suas outras fichas."
-        );
+        const confirmed = await openDialogModal({
+          mode: "confirm",
+          title: "Importar Ficha (JSON)",
+          message: "A ficha selecionada será adicionada à sua coleção sem apagar suas outras fichas.",
+          confirmLabel: "IMPORTAR"
+        });
         if (!confirmed) {
           fileInput.value = "";
           return;
         }
 
         const parsedData = await readJsonFile(file);
-        if (!parsedData.id) {
-          parsedData.id = `char_imp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-        }
-        saveCharacter(parsedData);
-        store.switchCharacter(parsedData.id);
-        showToast(`RUNNER IMPORTADO // ${parsedData.character.alias || parsedData.character.name}`, "success");
+        finalizeImportedCharacter(parsedData);
+        showToast(`Ficha importada: ${parsedData.character.alias || parsedData.character.name}`, "success");
       } catch (err) {
-        showToast(`ERRO: ${err.message}`, "error");
+        showToast(`Erro: ${err.message}`, "error");
       } finally {
         fileInput.value = "";
       }
     });
 
-
-
-
     // Criar novo personagem
-    const handleNewRunner = () => {
-      const alias = window.prompt("CRIAR NOVA FICHA // Digite o nome ou Nom de Guerre do Runner:", "Novo Runner");
+    const handleNewRunner = async () => {
+      const alias = await openDialogModal({
+        mode: "prompt",
+        title: "Nova Ficha",
+        message: "Digite o nome ou apelido (Nom de Guerre) do Runner:",
+        defaultValue: "Novo Runner",
+        placeholder: "Ex: Ghostwire...",
+        confirmLabel: "CRIAR FICHA"
+      });
       if (alias !== null) {
         const newChar = store.createCharacter(alias.trim() || "Novo Runner");
-        showToast(`NOVA FICHA CRIADA // ${newChar.character.alias || newChar.character.name}`, "success");
+        showToast(`Nova ficha criada: ${newChar.character.alias || newChar.character.name}`, "success");
       }
     };
 
-
     // Abrir rolador de dados pelo cabeçalho
     document.getElementById("btn-header-dice")?.addEventListener("click", () => {
-      openDiceModal({ title: "MATRIX D6 ROLLER", pool: 6 });
+      openDiceModal({ title: "ROLADOR D6", pool: 6 });
     });
 
     // Integrações com Desktop Windows (Electron)
     if (window.electronAPI && window.electronAPI.isDesktop) {
-      // Ouvinte de atalhos e ações do Menu Nativo do Windows
+      const headerPdfBtn = document.getElementById("btn-header-pdf");
+      if (headerPdfBtn) headerPdfBtn.style.display = "";
+
+      const desktopSheetsActions = document.getElementById("sheets-desktop-actions");
+      if (desktopSheetsActions) desktopSheetsActions.style.display = "flex";
+
+      const triggerPdf = () => {
+        window.electronAPI.printToPDF?.();
+      };
+      headerPdfBtn?.addEventListener("click", triggerPdf);
+      document.getElementById("btn-modal-pdf")?.addEventListener("click", triggerPdf);
+
+      document.getElementById("btn-modal-backup")?.addEventListener("click", async () => {
+        const res = await window.electronAPI.exportBackup?.();
+        if (res?.success) {
+          showToast(`Backup completo salvo (${res.count ?? 0} fichas)`, "success");
+        } else if (res && !res.canceled && res.error) {
+          showToast(`Erro ao gerar backup: ${res.error}`, "error");
+        }
+      });
+
+      document.getElementById("btn-modal-restore")?.addEventListener("click", async () => {
+        const res = await window.electronAPI.restoreBackup?.();
+        if (res?.success) {
+          await reloadRosterFromDesktop();
+          store.init();
+          renderSheetsModal(store.getRoster(), store.getActiveId());
+          showToast(`Backup restaurado (${res.count ?? 0} fichas)`, "success");
+        } else if (res && !res.canceled && res.error) {
+          showToast(`Erro ao restaurar backup: ${res.error}`, "error");
+        }
+      });
+
+      document.getElementById("btn-modal-appdata")?.addEventListener("click", () => {
+        window.electronAPI.openAppDataFolder?.();
+      });
+
+      // Ouvinte de atalhos e ações do Menu Nativo
       if (typeof window.electronAPI.onMenuAction === "function") {
-        window.electronAPI.onMenuAction((action) => {
+        window.electronAPI.onMenuAction(async (action) => {
           if (action === "new-sheet") {
             handleNewRunner();
           } else if (action === "save-sheet") {
@@ -4336,8 +7280,9 @@
           } else if (action === "open-theme") {
             document.getElementById("btn-header-theme")?.click();
           } else if (action === "backup-restored") {
+            await reloadRosterFromDesktop();
             store.init();
-            showToast("BACKUP RESTAURADO // DADOS ATUALIZADOS", "success");
+            showToast("Backup restaurado com sucesso", "success");
           }
         });
       }
@@ -4356,20 +7301,18 @@
     const openSheetsModal = () => {
       if (sheetsModal) {
         renderSheetsModal(store.getRoster(), store.getActiveId());
-        sheetsModal.classList.add("active");
-        setTimeout(() => {
-          document.getElementById("input-new-sheet-name")?.focus();
-        }, 50);
+        openModalWithFocus(sheetsModal, "#input-new-sheet-name");
       }
     };
 
     const closeSheetsModal = () => {
-      sheetsModal?.classList.remove("active");
+      if (sheetsModal) closeModalWithFocus(sheetsModal);
     };
 
     document.getElementById("btn-header-sheets")?.addEventListener("click", openSheetsModal);
     document.getElementById("btn-sidebar-sheets")?.addEventListener("click", openSheetsModal);
     document.getElementById("btn-close-sheets-modal")?.addEventListener("click", closeSheetsModal);
+    document.getElementById("btn-close-sheets-modal-footer")?.addEventListener("click", closeSheetsModal);
 
     // Botão criar nova ficha no modal
     document.getElementById("btn-modal-create-sheet")?.addEventListener("click", () => {
@@ -4377,7 +7320,7 @@
       const val = input ? input.value.trim() : "";
       const newChar = store.createCharacter(val || "Novo Runner");
       if (input) input.value = "";
-      showToast(`NOVA FICHA CRIADA // ${newChar.character.alias || newChar.character.name}`, "success");
+      showToast(`Nova ficha criada: ${newChar.character.alias || newChar.character.name}`, "success");
       renderSheetsModal(store.getRoster(), store.getActiveId());
     });
 
@@ -4389,14 +7332,14 @@
     });
 
     // Ações nos cartões de ficha do modal (abrir, duplicar, excluir)
-    sheetsModal?.addEventListener("click", (e) => {
+    sheetsModal?.addEventListener("click", async (e) => {
       const target = e.target.closest("button");
       if (!target) return;
 
       if (target.id === "btn-modal-save-now") {
         const res = store.forceSaveNow();
         if (res.success) {
-          showToast("FICHA SALVA COM SUCESSO", "success");
+          showToast("Ficha salva com sucesso", "success");
           renderSheetsModal(store.getRoster(), store.getActiveId());
         }
         return;
@@ -4407,7 +7350,7 @@
         if (charId) {
           store.switchCharacter(charId);
           const char = store.get();
-          showToast(`FICHA ABERTA // ${char.character?.alias || char.character?.name}`, "success");
+          showToast(`Ficha aberta: ${char.character?.alias || char.character?.name}`, "success");
           closeSheetsModal();
         }
         return;
@@ -4417,7 +7360,7 @@
         const charId = target.getAttribute("data-id");
         if (charId) {
           const copy = store.duplicateCharacter(charId, true);
-          showToast(`FICHA DUPLICADA COM SUCESSO // ${copy.character?.alias}`, "success");
+          showToast(`Ficha duplicada: ${copy.character?.alias}`, "success");
           renderSheetsModal(store.getRoster(), store.getActiveId());
         }
         return;
@@ -4428,12 +7371,16 @@
         const roster = store.getRoster();
         const targetChar = roster.find(c => c.id === charId);
         const targetName = targetChar ? (targetChar.character?.alias || targetChar.character?.name || "Runner") : "este Runner";
-        const confirmed = window.confirm(
-          `CONFIRMAR EXCLUSÃO DA FICHA:\n\nDeseja excluir permanentemente a ficha "${targetName}"?\nEsta ação não poderá ser desfeita.`
-        );
+        const confirmed = await openDialogModal({
+          mode: "confirm",
+          title: "Excluir Ficha",
+          message: `Deseja excluir permanentemente a ficha "${targetName}"?\nEsta ação não poderá ser desfeita.`,
+          confirmLabel: "EXCLUIR",
+          danger: true
+        });
         if (confirmed && charId) {
           store.deleteCharacter(charId);
-          showToast(`FICHA "${targetName}" EXCLUÍDA`, "info");
+          showToast(`Ficha "${targetName}" excluída`, "info");
           renderSheetsModal(store.getRoster(), store.getActiveId());
         }
         return;
@@ -4505,27 +7452,36 @@
 
     const openAboutModal = () => {
       switchAboutTab("summary");
-      aboutModal?.classList.add("active");
+      openModalWithFocus(aboutModal, "#tab-btn-about-summary");
     };
 
     const closeAboutModal = () => {
-      aboutModal?.classList.remove("active");
+      if (aboutModal) closeModalWithFocus(aboutModal);
     };
 
     openAboutBtn?.addEventListener("click", openAboutModal);
     closeAboutBtn?.addEventListener("click", closeAboutModal);
     confirmAboutBtn?.addEventListener("click", closeAboutModal);
 
-    // Fecha modais ao clicar no fundo ou apertar ESC
+    // Fecha o modal do topo ao clicar no fundo ou apertar ESC
     document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
       backdrop.addEventListener("click", (e) => {
-        if (e.target === backdrop) backdrop.classList.remove("active");
+        if (e.target !== backdrop) return;
+        if (backdrop.id === "modal-system-dialog") {
+          cancelActiveSystemDialog();
+        } else {
+          closeModalWithFocus(backdrop);
+        }
       });
     });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        document.querySelectorAll(".modal-backdrop.active").forEach(m => m.classList.remove("active"));
+        if (cancelActiveSystemDialog()) return;
+        const activeModals = Array.from(document.querySelectorAll(".modal-backdrop.active"));
+        if (activeModals.length > 0) {
+          closeModalWithFocus(activeModals[activeModals.length - 1]);
+        }
       }
     });
   }
@@ -4537,12 +7493,12 @@
     const openArmorModal = () => {
       const char = store.get();
       renderArmorSelectorModal(char);
-      if (modal) modal.classList.add("active");
+      openModalWithFocus(modal, ".armor-card-option.active, .armor-card-option");
       playTacticalSound("click");
     };
 
     const closeArmorModal = () => {
-      if (modal) modal.classList.remove("active");
+      if (modal) closeModalWithFocus(modal);
     };
 
     document.getElementById("btn-equip-armor-modal")?.addEventListener("click", openArmorModal);
@@ -5820,28 +8776,31 @@
 
     // Salva imediatamente alterações pendentes caso a página seja recarregada (F5) ou fechada
     window.addEventListener("beforeunload", () => {
-      store.forceSaveNow();
+      store.forceSaveNow(true);
     });
     window.addEventListener("pagehide", () => {
-      store.forceSaveNow();
+      store.forceSaveNow(true);
     });
   }
 
   function registerServiceWorker() {
+    if (window.location.protocol === "file:" || (window.electronAPI && window.electronAPI.isDesktop)) {
+      return;
+    }
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=43", { updateViaCache: "none" })
+        navigator.serviceWorker.register("./sw.js?v=45", { updateViaCache: "none" })
           .then(reg => {
-            console.log("[SRA Terminal] Service Worker linked:", reg.scope);
+            console.log("[SRA] Service Worker linked:", reg.scope);
             if (typeof reg.update === "function") {
-              reg.update();
+              reg.update().catch(() => {});
             }
           })
-          .catch(err => console.warn("[SRA Terminal] SW registration skipped in file protocol:", err));
+          .catch(() => {});
       });
 
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        console.log("[SRA Terminal] Novo Service Worker ativo e controlando a página.");
+        console.log("[SRA] Novo Service Worker ativo.");
       });
     }
   }
@@ -5953,7 +8912,7 @@
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    const chars = "0101010101100101ABCDEF01";
+    const chars = "0101010123456789ABCDEF";
     const fontSize = 14;
     let columns = Math.floor(width / fontSize);
     let drops = Array(columns).fill(1).map(() => Math.floor(Math.random() * -50));
@@ -5968,7 +8927,7 @@
     window.addEventListener("resize", resize);
 
     let lastTime = 0;
-    const fpsInterval = 1000 / 30; // 30 FPS para economizar bateria e CPU
+    const fpsInterval = 1000 / 28; // 28 FPS suaves para economizar bateria e CPU
 
     function draw(currentTime) {
       requestAnimationFrame(draw);
@@ -5978,7 +8937,7 @@
       lastTime = currentTime - (elapsed % fpsInterval);
 
       // Efeito de rastro escuro
-      ctx.fillStyle = "rgba(5, 6, 8, 0.08)";
+      ctx.fillStyle = "rgba(5, 6, 8, 0.09)";
       ctx.fillRect(0, 0, width, height);
 
       ctx.font = `${fontSize}px 'JetBrains Mono', monospace`;
@@ -5989,10 +8948,10 @@
         const y = drops[i] * fontSize;
 
         if (y > 0) {
-          // Cabeça do rastro mais clara e corpo na cor do tema
-          if (Math.random() > 0.88) {
-            ctx.fillStyle = "#ffffff";
-          } else if (Math.random() > 0.5) {
+          // Cabeça do rastro levemente destacada e corpo na cor do tema
+          if (Math.random() > 0.90) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+          } else if (Math.random() > 0.45) {
             ctx.fillStyle = rainColorPrimary;
           } else {
             ctx.fillStyle = rainColorDim;

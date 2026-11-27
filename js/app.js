@@ -1,7 +1,16 @@
 // Inicialização da aplicação, eventos, abas e modais
 
 import { store } from "./state.js";
-import { saveCharacter, loadSavedTheme, saveThemeSetting } from "./storage.js";
+import {
+  saveCharacter,
+  loadSavedTheme,
+  saveThemeSetting,
+  reloadRosterFromDesktop,
+  isCloudSessionActive,
+  getCachedCloudRoster,
+  getUnmigratedGuestCharacters,
+  markGuestMigrationHandled
+} from "./storage.js";
 import {
   renderApp,
   renderSheetsModal,
@@ -10,6 +19,10 @@ import {
   closeDiceModal,
   executeModalRoll,
   initDiceModalListeners,
+  openModalWithFocus,
+  closeModalWithFocus,
+  openDialogModal,
+  cancelActiveSystemDialog,
   applyTheme,
   renderThemeModal,
   openThemeModal,
@@ -17,7 +30,17 @@ import {
   renderArmorSelectorModal,
   initCyberSelects,
   syncCyberSelect,
-  playTacticalSound
+  playTacticalSound,
+  syncAccountAndInspectUi,
+  renderAuthModal,
+  openAuthModal,
+  closeAuthModal,
+  setAuthModalTab,
+  getAuthModalTab,
+  setAuthModalFeedback,
+  renderCampaignsTab,
+  openInviteModal,
+  closeInviteModal
 } from "./ui.js";
 import { exportCharacterToFile, readJsonFile, validateCharacterData, migrateCharacterData } from "./importer-exporter.js";
 import {
@@ -41,18 +64,654 @@ import {
   DEFAULT_THEME_ID,
   hexToRgb,
   LICENSE_TEXT,
-  THIRD_PARTY_NOTICES_TEXT
+  THIRD_PARTY_NOTICES_TEXT,
+  isValidUuid,
+  generateCharacterUuid
 } from "./constants.js";
+import {
+  initCloudAuth,
+  getCloudAuthState,
+  onCloudAuthChange,
+  signInCloud,
+  signUpCloud,
+  sendCloudPasswordReset,
+  signOutCloud,
+  updateCloudDisplayName,
+  fetchCloudCharacters,
+  migrateLegacyLocalCharacters
+} from "./cloud.js";
+import {
+  captureInviteFromUrl,
+  getPendingInviteCode,
+  clearPendingInviteCode,
+  onCampaignStateChange,
+  setRemoteCharacterHandler,
+  resetCampaignState,
+  refreshCampaignData,
+  selectCampaign,
+  createCampaignAndSelect,
+  regenerateInviteForCampaign,
+  previewInviteByCode,
+  acceptCampaignInvite,
+  changeMyCampaignCharacter,
+  leaveSelectedCampaign,
+  removePlayerFromSelectedCampaign,
+  deleteSelectedCampaign,
+  getCampaignStateSnapshot
+} from "./campaigns.js";
 
 // Estado do tema ativo e cache de cor para o efeito Matrix
 let currentThemeConfig = { id: DEFAULT_THEME_ID, customHex: null };
 let rainColorPrimary = "#00ff66";
 let rainColorDim = "rgba(0, 255, 102, 0.65)";
 
+let activeHandledCloudUserId = null;
+let cloudListenersInitialized = false;
+
+function translateAuthError(err) {
+  const msg = String(err?.message || err || "");
+  const low = msg.toLowerCase();
+  if (low.includes("invalid login credentials")) return "E-mail ou senha incorretos.";
+  if (low.includes("user already registered")) return "Este e-mail já está cadastrado.";
+  if (low.includes("password should be at least")) return "A senha deve ter no mínimo 6 caracteres.";
+  if (low.includes("email not confirmed")) return "Confirme seu e-mail no link enviado para sua caixa de entrada antes de entrar.";
+  if (low.includes("rate limit")) return "Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.";
+  if (low.includes("unable to validate email")) return "Endereço de e-mail inválido.";
+  return msg || "Não foi possível completar a operação na nuvem.";
+}
+
+async function copyTextToClipboard(text) {
+  if (!text) return false;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand("copy");
+    textarea.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function activateMainTab(tabName) {
+  const navBtn = document.querySelector(`.nav-link-btn[data-tab="${tabName}"]`);
+  if (navBtn) navBtn.click();
+}
+
+async function checkAndOpenPendingInvite() {
+  const pendingCode = getPendingInviteCode();
+  if (!pendingCode) return;
+
+  const auth = getCloudAuthState();
+  if (!auth.isAuthenticated) {
+    showToast(`Entre ou crie uma conta para aceitar o convite (${pendingCode})`, "info");
+    openAuthModal("login");
+    return;
+  }
+
+  try {
+    const preview = await previewInviteByCode(pendingCode);
+    openInviteModal(preview);
+  } catch (err) {
+    clearPendingInviteCode();
+    showToast(err.message || "Convite inválido ou expirado.", "error");
+  }
+}
+
+async function activateSignedInSession(authState) {
+  const userId = authState?.user?.id;
+  if (!userId) return;
+  activeHandledCloudUserId = userId;
+
+  let cloudChars = [];
+  let loadedFromCloud = true;
+  try {
+    cloudChars = await fetchCloudCharacters();
+  } catch (err) {
+    loadedFromCloud = false;
+    console.warn("[Cloud] Falha ao buscar fichas na nuvem:", err);
+    cloudChars = getCachedCloudRoster(userId);
+  }
+
+  if (loadedFromCloud && cloudChars.length === 0) {
+    const unmigrated = getUnmigratedGuestCharacters(userId);
+    if (unmigrated.length > 0) {
+      try {
+        const migrated = await migrateLegacyLocalCharacters(unmigrated);
+        if (migrated.length > 0) {
+          cloudChars = migrated;
+          markGuestMigrationHandled(userId);
+          showToast(`${migrated.length} ficha(s) local(is) sincronizada(s) com sua conta!`, "success");
+        }
+      } catch (err) {
+        console.warn("[Cloud] Migração automática falhou:", err);
+      }
+    }
+  }
+
+  store.activateCloudSessionRoster(userId, cloudChars);
+  syncAccountAndInspectUi();
+  renderAuthModal();
+  renderSheetsModal(store.getRoster(), store.getActiveId());
+
+  try {
+    await refreshCampaignData({ keepSelection: true });
+  } catch (err) {
+    console.warn("[Campaigns] Falha ao carregar campanhas:", err);
+  }
+
+  renderCampaignsTab();
+  if (!loadedFromCloud) {
+    showToast("Sem conexão estável: usando cópia local em cache da sua conta.", "info");
+  }
+
+  await checkAndOpenPendingInvite();
+}
+
+async function initCloudBootSequence() {
+  if (!cloudListenersInitialized) {
+    cloudListenersInitialized = true;
+
+    onCloudAuthChange(async (authState, eventName) => {
+      if (eventName === "SIGNED_OUT" || !authState.isAuthenticated) {
+        activeHandledCloudUserId = null;
+        resetCampaignState();
+        store.deactivateCloudSession();
+        syncAccountAndInspectUi();
+        renderAuthModal();
+        renderCampaignsTab();
+        renderSheetsModal(store.getRoster(), store.getActiveId());
+        return;
+      }
+
+      if (authState.isAuthenticated && authState.user?.id) {
+        if (activeHandledCloudUserId !== authState.user.id) {
+          await activateSignedInSession(authState);
+        } else {
+          syncAccountAndInspectUi();
+          renderAuthModal();
+        }
+      }
+    });
+
+    onCampaignStateChange(() => {
+      if (document.getElementById("tab-campaigns")?.classList.contains("active")) {
+        renderCampaignsTab();
+      }
+      if (document.getElementById("dice-campaign-bar")) {
+        syncAccountAndInspectUi();
+      }
+    });
+
+    setRemoteCharacterHandler((remoteChar) => {
+      const applied = store.applyRemoteCharacterUpdate(remoteChar);
+      if (applied && !store.isGmInspecting()) {
+        showToast("O Mestre atualizou sua ficha em tempo real", "info");
+      }
+    });
+  }
+
+  const authState = await initCloudAuth();
+  syncAccountAndInspectUi();
+  renderAuthModal();
+
+  if (authState.isAuthenticated && authState.user?.id) {
+    await activateSignedInSession(authState);
+  } else {
+    renderCampaignsTab();
+    await checkAndOpenPendingInvite();
+  }
+}
+
+function setupAuthModalListeners() {
+  document.getElementById("btn-header-auth")?.addEventListener("click", () => openAuthModal());
+  document.getElementById("btn-campaigns-open-auth")?.addEventListener("click", () => openAuthModal("login"));
+  document.getElementById("btn-close-auth-modal")?.addEventListener("click", closeAuthModal);
+  document.getElementById("btn-close-auth-modal-footer")?.addEventListener("click", closeAuthModal);
+
+  document.getElementById("tab-btn-auth-login")?.addEventListener("click", () => setAuthModalTab("login"));
+  document.getElementById("tab-btn-auth-signup")?.addEventListener("click", () => setAuthModalTab("signup"));
+  document.getElementById("tab-btn-auth-reset")?.addEventListener("click", () => setAuthModalTab("reset"));
+
+  const emailInput = document.getElementById("auth-input-email");
+  const passInput = document.getElementById("auth-input-password");
+  const nameInput = document.getElementById("auth-input-name");
+  const submitBtn = document.getElementById("btn-auth-submit");
+
+  const handleAuthSubmit = async () => {
+    const mode = getAuthModalTab();
+    const email = (emailInput?.value || "").trim();
+    const password = passInput?.value || "";
+    const displayName = (nameInput?.value || "").trim();
+
+    if (!email || !email.includes("@")) {
+      setAuthModalFeedback("Informe um endereço de e-mail válido.", "error");
+      emailInput?.focus();
+      return;
+    }
+    if (mode !== "reset" && password.length < 6) {
+      setAuthModalFeedback("A senha deve ter pelo menos 6 caracteres.", "error");
+      passInput?.focus();
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "CONECTANDO...";
+    }
+    setAuthModalFeedback("");
+
+    try {
+      if (mode === "signup") {
+        const res = await signUpCloud(email, password, displayName);
+        if (passInput) passInput.value = "";
+        if (res.needsEmailConfirmation) {
+          setAuthModalFeedback("Conta criada! Verifique sua caixa de entrada e clique no link de confirmação para entrar.", "success");
+        } else {
+          closeAuthModal();
+          showToast("Conta criada e conectada à nuvem!", "success");
+        }
+      } else if (mode === "reset") {
+        await sendCloudPasswordReset(email);
+        setAuthModalFeedback("E-mail de redefinição enviado! Verifique sua caixa de entrada ou spam.", "success");
+      } else {
+        await signInCloud(email, password);
+        if (passInput) passInput.value = "";
+        closeAuthModal();
+        showToast("Conectado à nuvem!", "success");
+      }
+    } catch (err) {
+      setAuthModalFeedback(translateAuthError(err), "error");
+    } finally {
+      renderAuthModal();
+    }
+  };
+
+  submitBtn?.addEventListener("click", handleAuthSubmit);
+  [emailInput, passInput, nameInput].forEach((el) => {
+    el?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleAuthSubmit();
+      }
+    });
+  });
+
+  document.getElementById("btn-auth-save-name")?.addEventListener("click", async () => {
+    const profileInput = document.getElementById("auth-profile-name-input");
+    const newName = (profileInput?.value || "").trim();
+    if (!newName) {
+      showToast("Informe um apelido válido.", "error");
+      return;
+    }
+    try {
+      await updateCloudDisplayName(newName);
+      syncAccountAndInspectUi();
+      await refreshCampaignData({ keepSelection: true }).catch(() => {});
+      renderCampaignsTab();
+      showToast("Nome de exibição atualizado!", "success");
+    } catch (err) {
+      showToast(translateAuthError(err), "error");
+    }
+  });
+
+  document.getElementById("btn-auth-migrate-local")?.addEventListener("click", async () => {
+    const auth = getCloudAuthState();
+    const userId = auth.user?.id;
+    if (!userId) return;
+    const btn = document.getElementById("btn-auth-migrate-local");
+    const unmigrated = getUnmigratedGuestCharacters(userId);
+    if (unmigrated.length === 0) {
+      renderAuthModal();
+      return;
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "ENVIANDO...";
+    }
+    try {
+      const migrated = await migrateLegacyLocalCharacters(unmigrated);
+      markGuestMigrationHandled(userId);
+      const updatedCloud = await fetchCloudCharacters();
+      store.activateCloudSessionRoster(userId, updatedCloud);
+      renderAuthModal();
+      renderSheetsModal(store.getRoster(), store.getActiveId());
+      renderCampaignsTab();
+      showToast(`${migrated.length} ficha(s) local(is) enviada(s) para a nuvem!`, "success");
+    } catch (err) {
+      showToast(`Erro ao importar fichas locais: ${err.message}`, "error");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "IMPORTAR PARA A NUVEM";
+      }
+    }
+  });
+
+  document.getElementById("btn-auth-signout")?.addEventListener("click", async () => {
+    const confirmed = await openDialogModal({
+      mode: "confirm",
+      title: "Sair da Conta",
+      message: "Deseja desconectar sua conta neste dispositivo? Suas fichas e campanhas continuam salvas na nuvem.",
+      confirmLabel: "SAIR DA CONTA",
+      danger: true
+    });
+    if (!confirmed) return;
+    await signOutCloud();
+    closeAuthModal();
+    showToast("Desconectado da nuvem.", "info");
+  });
+}
+
+function setupInviteModalListeners() {
+  document.getElementById("btn-close-invite-modal")?.addEventListener("click", () => {
+    clearPendingInviteCode();
+    closeInviteModal();
+  });
+  document.getElementById("btn-invite-cancel")?.addEventListener("click", () => {
+    clearPendingInviteCode();
+    closeInviteModal();
+  });
+  document.getElementById("btn-invite-confirm")?.addEventListener("click", async () => {
+    const modal = document.getElementById("modal-campaign-invite");
+    const inviteCode = modal?.getAttribute("data-invite-code") || "";
+    const charId = document.getElementById("select-invite-character")?.value || null;
+    const confirmBtn = document.getElementById("btn-invite-confirm");
+    if (!inviteCode) return;
+
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "ENTRANDO...";
+    }
+    try {
+      await acceptCampaignInvite(inviteCode, charId || null);
+      const joinInput = document.getElementById("input-join-campaign-code");
+      if (joinInput) joinInput.value = "";
+      closeInviteModal();
+      activateMainTab("campaigns");
+      renderCampaignsTab();
+      showToast("Você entrou na campanha com sucesso!", "success");
+    } catch (err) {
+      showToast(translateAuthError(err), "error");
+    } finally {
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "ENTRAR NA CAMPANHA";
+      }
+    }
+  });
+}
+
+function setupCampaignsTabListeners() {
+  document.getElementById("btn-header-campaigns")?.addEventListener("click", () => {
+    activateMainTab("campaigns");
+  });
+
+  document.getElementById("btn-exit-gm-inspect")?.addEventListener("click", () => {
+    store.exitGmInspectMode();
+    syncAccountAndInspectUi();
+    activateMainTab("campaigns");
+    renderCampaignsTab();
+    showToast("Modo Mestre encerrado. Retornando às suas fichas.", "info");
+  });
+
+  document.getElementById("btn-refresh-campaigns")?.addEventListener("click", async () => {
+    try {
+      await refreshCampaignData({ keepSelection: true });
+      renderCampaignsTab();
+      showToast("Campanhas e mesa atualizadas.", "info");
+    } catch (err) {
+      showToast(translateAuthError(err), "error");
+    }
+  });
+
+  const handleCreateCampaign = async () => {
+    const nameInput = document.getElementById("input-new-campaign-name");
+    const createBtn = document.getElementById("btn-create-campaign");
+    const name = (nameInput?.value || "").trim();
+    if (!name) {
+      showToast("Informe o nome da campanha.", "error");
+      nameInput?.focus();
+      return;
+    }
+    if (createBtn) {
+      createBtn.disabled = true;
+      createBtn.textContent = "CRIANDO...";
+    }
+    try {
+      await createCampaignAndSelect(name);
+      if (nameInput) nameInput.value = "";
+      renderCampaignsTab();
+      showToast("Campanha criada! Copie o link de convite para os jogadores.", "success");
+    } catch (err) {
+      showToast(translateAuthError(err), "error");
+    } finally {
+      if (createBtn) {
+        createBtn.disabled = false;
+        createBtn.textContent = "+ CRIAR MESA";
+      }
+    }
+  };
+
+  document.getElementById("btn-create-campaign")?.addEventListener("click", handleCreateCampaign);
+  document.getElementById("input-new-campaign-name")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleCreateCampaign();
+    }
+  });
+
+  const handleJoinLookup = async () => {
+    const codeInput = document.getElementById("input-join-campaign-code");
+    const lookupBtn = document.getElementById("btn-join-campaign-lookup");
+    const raw = (codeInput?.value || "").trim();
+    if (!raw) {
+      showToast("Cole o link ou código SR-... da campanha.", "error");
+      codeInput?.focus();
+      return;
+    }
+    if (lookupBtn) {
+      lookupBtn.disabled = true;
+      lookupBtn.textContent = "BUSCANDO...";
+    }
+    try {
+      const preview = await previewInviteByCode(raw);
+      openInviteModal(preview);
+    } catch (err) {
+      showToast(translateAuthError(err), "error");
+    } finally {
+      if (lookupBtn) {
+        lookupBtn.disabled = false;
+        lookupBtn.textContent = "ENTRAR NA MESA";
+      }
+    }
+  };
+
+  document.getElementById("btn-join-campaign-lookup")?.addEventListener("click", handleJoinLookup);
+  document.getElementById("input-join-campaign-code")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleJoinLookup();
+    }
+  });
+
+  const tabEl = document.getElementById("tab-campaigns");
+  tabEl?.addEventListener("click", async (e) => {
+    const target = e.target;
+
+    const card = target.closest(".campaign-select-card");
+    if (card) {
+      const campId = card.getAttribute("data-campaign-id");
+      if (campId) {
+        await selectCampaign(campId);
+        renderCampaignsTab();
+      }
+      return;
+    }
+
+    const copyBtn = target.closest(".btn-copy-campaign-link");
+    if (copyBtn) {
+      const link = copyBtn.getAttribute("data-link") || "";
+      const copied = await copyTextToClipboard(link);
+      if (copied) {
+        showToast("Link de convite copiado!", "success");
+      } else {
+        await openDialogModal({
+          mode: "prompt",
+          title: "Link de Convite da Campanha",
+          message: "Copie o link abaixo e envie para seus jogadores:",
+          defaultValue: link,
+          confirmLabel: "FECHAR"
+        });
+      }
+      return;
+    }
+
+    const regenBtn = target.closest(".btn-regen-campaign-link");
+    if (regenBtn) {
+      const campId = regenBtn.getAttribute("data-campaign-id");
+      if (!campId) return;
+      const ok = await openDialogModal({
+        mode: "confirm",
+        title: "Gerar Novo Link de Convite",
+        message: "O link anterior deixará de funcionar imediatamente para novos convites. Deseja continuar?",
+        confirmLabel: "RENOVAR LINK"
+      });
+      if (!ok) return;
+      try {
+        await regenerateInviteForCampaign(campId);
+        renderCampaignsTab();
+        showToast("Novo link de convite gerado!", "success");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      }
+      return;
+    }
+
+    const gmOpenBtn = target.closest(".btn-gm-open-sheet");
+    if (gmOpenBtn) {
+      const userId = gmOpenBtn.getAttribute("data-member-user-id");
+      const charId = gmOpenBtn.getAttribute("data-char-id");
+      const snap = getCampaignStateSnapshot();
+      const member = snap.gmRoster.find(m => m.userId === userId || m.characterId === charId);
+      if (member && member.character) {
+        store.enterGmInspectMode(member.character, {
+          campaignId: snap.selectedCampaignId,
+          playerName: member.playerName,
+          characterId: member.characterId,
+          characterAlias: member.characterAlias,
+          characterName: member.characterName
+        });
+        syncAccountAndInspectUi();
+        activateMainTab("overview");
+        showToast(`Modo Mestre // Editando ficha de ${member.playerName}`, "info");
+      }
+      return;
+    }
+
+    const gmRemoveBtn = target.closest(".btn-gm-remove-player");
+    if (gmRemoveBtn) {
+      const campId = gmRemoveBtn.getAttribute("data-campaign-id");
+      const memberUserId = gmRemoveBtn.getAttribute("data-member-user-id");
+      const playerName = gmRemoveBtn.getAttribute("data-player-name") || "este jogador";
+      const ok = await openDialogModal({
+        mode: "confirm",
+        title: "Remover Jogador",
+        message: `Remover "${playerName}" desta campanha? A ficha dele continua salva na conta pessoal dele, mas você perderá acesso a ela.`,
+        confirmLabel: "REMOVER",
+        danger: true
+      });
+      if (!ok) return;
+      try {
+        await removePlayerFromSelectedCampaign(campId, memberUserId);
+        renderCampaignsTab();
+        showToast("Jogador removido da campanha.", "info");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      }
+      return;
+    }
+
+    const delCampBtn = target.closest(".btn-delete-campaign");
+    if (delCampBtn) {
+      const campId = delCampBtn.getAttribute("data-campaign-id");
+      const campName = delCampBtn.getAttribute("data-campaign-name") || "esta campanha";
+      const ok = await openDialogModal({
+        mode: "confirm",
+        title: "Excluir Campanha",
+        message: `Excluir permanentemente a campanha "${campName}" e todo o histórico de rolagens da mesa? As fichas individuais dos jogadores não serão apagadas.`,
+        confirmLabel: "EXCLUIR CAMPANHA",
+        danger: true
+      });
+      if (!ok) return;
+      try {
+        await deleteSelectedCampaign(campId);
+        renderCampaignsTab();
+        showToast("Campanha excluída.", "info");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      }
+      return;
+    }
+
+    const leaveCampBtn = target.closest(".btn-leave-campaign");
+    if (leaveCampBtn) {
+      const campId = leaveCampBtn.getAttribute("data-campaign-id");
+      const campName = leaveCampBtn.getAttribute("data-campaign-name") || "esta campanha";
+      const ok = await openDialogModal({
+        mode: "confirm",
+        title: "Sair da Campanha",
+        message: `Deseja sair de "${campName}"? Sua ficha continua segura na sua conta.`,
+        confirmLabel: "SAIR DA MESA",
+        danger: true
+      });
+      if (!ok) return;
+      try {
+        await leaveSelectedCampaign(campId);
+        renderCampaignsTab();
+        showToast("Você saiu da campanha.", "info");
+      } catch (err) {
+        showToast(translateAuthError(err), "error");
+      }
+      return;
+    }
+
+    if (target.id === "btn-campaign-open-dice" || target.closest("#btn-campaign-open-dice")) {
+      document.getElementById("btn-header-dice")?.click();
+    }
+  });
+
+  tabEl?.addEventListener("change", async (e) => {
+    const selectEl = e.target.closest("#select-campaign-my-char");
+    if (!selectEl) return;
+    const campId = selectEl.getAttribute("data-campaign-id");
+    const charId = selectEl.value || null;
+    try {
+      await changeMyCampaignCharacter(campId, charId);
+      renderCampaignsTab();
+      showToast("Ficha vinculada atualizada na campanha!", "success");
+    } catch (err) {
+      showToast(translateAuthError(err), "error");
+    }
+  });
+}
+
 function bootTerminal() {
   try {
     // Define o título da aba no navegador dinamicamente para não gerar prévias indesejadas em links
     document.title = "Terminal Clandestino de Gerenciamento de Runner — Shadowrun: Anarchy";
+
+    captureInviteFromUrl();
 
     // Aplica o tema imediatamente para evitar piscar cores incorretas
     currentThemeConfig = loadSavedTheme();
@@ -72,10 +731,14 @@ function bootTerminal() {
     setupThemeControls();
     setupArmorControls();
     setupModals();
+    setupAuthModalListeners();
+    setupInviteModalListeners();
+    setupCampaignsTabListeners();
     setupDelegatedEvents();
     initCyberSelects();
     setupMatrixRain();
     registerServiceWorker();
+    initCloudBootSequence();
     console.log("[SRA Terminal] Clandestine OS online and fully interactive.");
   } catch (err) {
     console.error("[SRA Terminal] Initialization error:", err);
@@ -197,6 +860,13 @@ function setupHeaderAndDataControls() {
 
     if (status === "saving") {
       footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-amber"></span><span style="color: var(--term-amber);">GRAVANDO...</span>`;
+    } else if (status === "saving_cloud") {
+      footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-amber"></span><span style="color: var(--term-amber);">SINCRONIZANDO NUVEM...</span>`;
+    } else if (status === "cloud_saved") {
+      const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+      footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-green"></span><span style="color: var(--term-green-bright);">SINCRONIZADO NA NUVEM (${timeStr})</span>`;
+    } else if (status === "offline") {
+      footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-amber"></span><span style="color: var(--term-amber);">CACHE LOCAL (OFFLINE)</span>`;
     } else if (status === "saved") {
       const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
       footerStatus.innerHTML = `<span>STATUS:</span><span class="led-indicator led-green"></span><span style="color: var(--text-bright);">SALVO ÀS ${timeStr}</span>`;
@@ -239,11 +909,23 @@ function setupHeaderAndDataControls() {
     }
   };
 
-  document.getElementById("btn-header-export")?.addEventListener("click", triggerExport);
   document.getElementById("btn-modal-export")?.addEventListener("click", triggerExport);
 
   // Importar ficha em JSON
   const fileInput = document.getElementById("file-import-input");
+  const finalizeImportedCharacter = (parsedData) => {
+    if (!isValidUuid(parsedData.id)) {
+      if (parsedData.id) parsedData._legacyId = String(parsedData.id);
+      parsedData.id = generateCharacterUuid();
+    }
+    delete parsedData._ownerId;
+    saveCharacter(parsedData);
+    store.switchCharacter(parsedData.id);
+    if (isCloudSessionActive()) {
+      store.pushCharacterToCloud(JSON.parse(JSON.stringify(parsedData)), { isGmEdit: false });
+    }
+  };
+
   const triggerImportClick = async () => {
     if (window.electronAPI && typeof window.electronAPI.importCharacter === "function") {
       const res = await window.electronAPI.importCharacter();
@@ -255,11 +937,7 @@ function setupHeaderAndDataControls() {
             return;
           }
           const parsedData = migrateCharacterData(res.data);
-          if (!parsedData.id) {
-            parsedData.id = `char_imp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-          }
-          saveCharacter(parsedData);
-          store.switchCharacter(parsedData.id);
+          finalizeImportedCharacter(parsedData);
           showToast(`RUNNER IMPORTADO // ${parsedData.character.alias || parsedData.character.name}`, "success");
         } catch (err) {
           showToast(`ERRO AO IMPORTAR: ${err.message}`, "error");
@@ -272,7 +950,6 @@ function setupHeaderAndDataControls() {
     fileInput?.click();
   };
 
-  document.getElementById("btn-header-import")?.addEventListener("click", triggerImportClick);
   document.getElementById("btn-modal-import")?.addEventListener("click", triggerImportClick);
 
   fileInput?.addEventListener("change", async (e) => {
@@ -280,51 +957,90 @@ function setupHeaderAndDataControls() {
     if (!file) return;
 
     try {
-      const confirmed = window.confirm(
-        "CONFIRMAR IMPORTAÇÃO DE FICHA:\n\nA ficha do arquivo será adicionada à sua coleção de fichas sem apagar suas outras fichas."
-      );
+      const confirmed = await openDialogModal({
+        mode: "confirm",
+        title: "Importar Ficha (JSON)",
+        message: "A ficha selecionada será adicionada à sua coleção sem apagar suas outras fichas.",
+        confirmLabel: "IMPORTAR"
+      });
       if (!confirmed) {
         fileInput.value = "";
         return;
       }
 
       const parsedData = await readJsonFile(file);
-      if (!parsedData.id) {
-        parsedData.id = `char_imp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      }
-      saveCharacter(parsedData);
-      store.switchCharacter(parsedData.id);
-      showToast(`RUNNER IMPORTADO // ${parsedData.character.alias || parsedData.character.name}`, "success");
+      finalizeImportedCharacter(parsedData);
+      showToast(`Ficha importada: ${parsedData.character.alias || parsedData.character.name}`, "success");
     } catch (err) {
-      showToast(`ERRO: ${err.message}`, "error");
+      showToast(`Erro: ${err.message}`, "error");
     } finally {
       fileInput.value = "";
     }
   });
 
-
-
-
   // Criar novo personagem
-  const handleNewRunner = () => {
-    const alias = window.prompt("CRIAR NOVA FICHA // Digite o nome ou Nom de Guerre do Runner:", "Novo Runner");
+  const handleNewRunner = async () => {
+    const alias = await openDialogModal({
+      mode: "prompt",
+      title: "Nova Ficha",
+      message: "Digite o nome ou apelido (Nom de Guerre) do Runner:",
+      defaultValue: "Novo Runner",
+      placeholder: "Ex: Ghostwire...",
+      confirmLabel: "CRIAR FICHA"
+    });
     if (alias !== null) {
       const newChar = store.createCharacter(alias.trim() || "Novo Runner");
-      showToast(`NOVA FICHA CRIADA // ${newChar.character.alias || newChar.character.name}`, "success");
+      showToast(`Nova ficha criada: ${newChar.character.alias || newChar.character.name}`, "success");
     }
   };
 
-
   // Abrir rolador de dados pelo cabeçalho
   document.getElementById("btn-header-dice")?.addEventListener("click", () => {
-    openDiceModal({ title: "MATRIX D6 ROLLER", pool: 6 });
+    openDiceModal({ title: "ROLADOR D6", pool: 6 });
   });
 
   // Integrações com Desktop Windows (Electron)
   if (window.electronAPI && window.electronAPI.isDesktop) {
-    // Ouvinte de atalhos e ações do Menu Nativo do Windows
+    const headerPdfBtn = document.getElementById("btn-header-pdf");
+    if (headerPdfBtn) headerPdfBtn.style.display = "";
+
+    const desktopSheetsActions = document.getElementById("sheets-desktop-actions");
+    if (desktopSheetsActions) desktopSheetsActions.style.display = "flex";
+
+    const triggerPdf = () => {
+      window.electronAPI.printToPDF?.();
+    };
+    headerPdfBtn?.addEventListener("click", triggerPdf);
+    document.getElementById("btn-modal-pdf")?.addEventListener("click", triggerPdf);
+
+    document.getElementById("btn-modal-backup")?.addEventListener("click", async () => {
+      const res = await window.electronAPI.exportBackup?.();
+      if (res?.success) {
+        showToast(`Backup completo salvo (${res.count ?? 0} fichas)`, "success");
+      } else if (res && !res.canceled && res.error) {
+        showToast(`Erro ao gerar backup: ${res.error}`, "error");
+      }
+    });
+
+    document.getElementById("btn-modal-restore")?.addEventListener("click", async () => {
+      const res = await window.electronAPI.restoreBackup?.();
+      if (res?.success) {
+        await reloadRosterFromDesktop();
+        store.init();
+        renderSheetsModal(store.getRoster(), store.getActiveId());
+        showToast(`Backup restaurado (${res.count ?? 0} fichas)`, "success");
+      } else if (res && !res.canceled && res.error) {
+        showToast(`Erro ao restaurar backup: ${res.error}`, "error");
+      }
+    });
+
+    document.getElementById("btn-modal-appdata")?.addEventListener("click", () => {
+      window.electronAPI.openAppDataFolder?.();
+    });
+
+    // Ouvinte de atalhos e ações do Menu Nativo
     if (typeof window.electronAPI.onMenuAction === "function") {
-      window.electronAPI.onMenuAction((action) => {
+      window.electronAPI.onMenuAction(async (action) => {
         if (action === "new-sheet") {
           handleNewRunner();
         } else if (action === "save-sheet") {
@@ -340,8 +1056,9 @@ function setupHeaderAndDataControls() {
         } else if (action === "open-theme") {
           document.getElementById("btn-header-theme")?.click();
         } else if (action === "backup-restored") {
+          await reloadRosterFromDesktop();
           store.init();
-          showToast("BACKUP RESTAURADO // DADOS ATUALIZADOS", "success");
+          showToast("Backup restaurado com sucesso", "success");
         }
       });
     }
@@ -360,20 +1077,18 @@ function setupModals() {
   const openSheetsModal = () => {
     if (sheetsModal) {
       renderSheetsModal(store.getRoster(), store.getActiveId());
-      sheetsModal.classList.add("active");
-      setTimeout(() => {
-        document.getElementById("input-new-sheet-name")?.focus();
-      }, 50);
+      openModalWithFocus(sheetsModal, "#input-new-sheet-name");
     }
   };
 
   const closeSheetsModal = () => {
-    sheetsModal?.classList.remove("active");
+    if (sheetsModal) closeModalWithFocus(sheetsModal);
   };
 
   document.getElementById("btn-header-sheets")?.addEventListener("click", openSheetsModal);
   document.getElementById("btn-sidebar-sheets")?.addEventListener("click", openSheetsModal);
   document.getElementById("btn-close-sheets-modal")?.addEventListener("click", closeSheetsModal);
+  document.getElementById("btn-close-sheets-modal-footer")?.addEventListener("click", closeSheetsModal);
 
   // Botão criar nova ficha no modal
   document.getElementById("btn-modal-create-sheet")?.addEventListener("click", () => {
@@ -381,7 +1096,7 @@ function setupModals() {
     const val = input ? input.value.trim() : "";
     const newChar = store.createCharacter(val || "Novo Runner");
     if (input) input.value = "";
-    showToast(`NOVA FICHA CRIADA // ${newChar.character.alias || newChar.character.name}`, "success");
+    showToast(`Nova ficha criada: ${newChar.character.alias || newChar.character.name}`, "success");
     renderSheetsModal(store.getRoster(), store.getActiveId());
   });
 
@@ -393,14 +1108,14 @@ function setupModals() {
   });
 
   // Ações nos cartões de ficha do modal (abrir, duplicar, excluir)
-  sheetsModal?.addEventListener("click", (e) => {
+  sheetsModal?.addEventListener("click", async (e) => {
     const target = e.target.closest("button");
     if (!target) return;
 
     if (target.id === "btn-modal-save-now") {
       const res = store.forceSaveNow();
       if (res.success) {
-        showToast("FICHA SALVA COM SUCESSO", "success");
+        showToast("Ficha salva com sucesso", "success");
         renderSheetsModal(store.getRoster(), store.getActiveId());
       }
       return;
@@ -411,7 +1126,7 @@ function setupModals() {
       if (charId) {
         store.switchCharacter(charId);
         const char = store.get();
-        showToast(`FICHA ABERTA // ${char.character?.alias || char.character?.name}`, "success");
+        showToast(`Ficha aberta: ${char.character?.alias || char.character?.name}`, "success");
         closeSheetsModal();
       }
       return;
@@ -421,7 +1136,7 @@ function setupModals() {
       const charId = target.getAttribute("data-id");
       if (charId) {
         const copy = store.duplicateCharacter(charId, true);
-        showToast(`FICHA DUPLICADA COM SUCESSO // ${copy.character?.alias}`, "success");
+        showToast(`Ficha duplicada: ${copy.character?.alias}`, "success");
         renderSheetsModal(store.getRoster(), store.getActiveId());
       }
       return;
@@ -432,12 +1147,16 @@ function setupModals() {
       const roster = store.getRoster();
       const targetChar = roster.find(c => c.id === charId);
       const targetName = targetChar ? (targetChar.character?.alias || targetChar.character?.name || "Runner") : "este Runner";
-      const confirmed = window.confirm(
-        `CONFIRMAR EXCLUSÃO DA FICHA:\n\nDeseja excluir permanentemente a ficha "${targetName}"?\nEsta ação não poderá ser desfeita.`
-      );
+      const confirmed = await openDialogModal({
+        mode: "confirm",
+        title: "Excluir Ficha",
+        message: `Deseja excluir permanentemente a ficha "${targetName}"?\nEsta ação não poderá ser desfeita.`,
+        confirmLabel: "EXCLUIR",
+        danger: true
+      });
       if (confirmed && charId) {
         store.deleteCharacter(charId);
-        showToast(`FICHA "${targetName}" EXCLUÍDA`, "info");
+        showToast(`Ficha "${targetName}" excluída`, "info");
         renderSheetsModal(store.getRoster(), store.getActiveId());
       }
       return;
@@ -509,27 +1228,36 @@ function setupModals() {
 
   const openAboutModal = () => {
     switchAboutTab("summary");
-    aboutModal?.classList.add("active");
+    openModalWithFocus(aboutModal, "#tab-btn-about-summary");
   };
 
   const closeAboutModal = () => {
-    aboutModal?.classList.remove("active");
+    if (aboutModal) closeModalWithFocus(aboutModal);
   };
 
   openAboutBtn?.addEventListener("click", openAboutModal);
   closeAboutBtn?.addEventListener("click", closeAboutModal);
   confirmAboutBtn?.addEventListener("click", closeAboutModal);
 
-  // Fecha modais ao clicar no fundo ou apertar ESC
+  // Fecha o modal do topo ao clicar no fundo ou apertar ESC
   document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
     backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) backdrop.classList.remove("active");
+      if (e.target !== backdrop) return;
+      if (backdrop.id === "modal-system-dialog") {
+        cancelActiveSystemDialog();
+      } else {
+        closeModalWithFocus(backdrop);
+      }
     });
   });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      document.querySelectorAll(".modal-backdrop.active").forEach(m => m.classList.remove("active"));
+      if (cancelActiveSystemDialog()) return;
+      const activeModals = Array.from(document.querySelectorAll(".modal-backdrop.active"));
+      if (activeModals.length > 0) {
+        closeModalWithFocus(activeModals[activeModals.length - 1]);
+      }
     }
   });
 }
@@ -541,12 +1269,12 @@ function setupArmorControls() {
   const openArmorModal = () => {
     const char = store.get();
     renderArmorSelectorModal(char);
-    if (modal) modal.classList.add("active");
+    openModalWithFocus(modal, ".armor-card-option.active, .armor-card-option");
     playTacticalSound("click");
   };
 
   const closeArmorModal = () => {
-    if (modal) modal.classList.remove("active");
+    if (modal) closeModalWithFocus(modal);
   };
 
   document.getElementById("btn-equip-armor-modal")?.addEventListener("click", openArmorModal);
@@ -1824,28 +2552,31 @@ function setupDelegatedEvents() {
 
   // Salva imediatamente alterações pendentes caso a página seja recarregada (F5) ou fechada
   window.addEventListener("beforeunload", () => {
-    store.forceSaveNow();
+    store.forceSaveNow(true);
   });
   window.addEventListener("pagehide", () => {
-    store.forceSaveNow();
+    store.forceSaveNow(true);
   });
 }
 
 function registerServiceWorker() {
+  if (window.location.protocol === "file:" || (window.electronAPI && window.electronAPI.isDesktop)) {
+    return;
+  }
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js?v=43", { updateViaCache: "none" })
+      navigator.serviceWorker.register("./sw.js?v=45", { updateViaCache: "none" })
         .then(reg => {
-          console.log("[SRA Terminal] Service Worker linked:", reg.scope);
+          console.log("[SRA] Service Worker linked:", reg.scope);
           if (typeof reg.update === "function") {
-            reg.update();
+            reg.update().catch(() => {});
           }
         })
-        .catch(err => console.warn("[SRA Terminal] SW registration skipped in file protocol:", err));
+        .catch(() => {});
     });
 
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      console.log("[SRA Terminal] Novo Service Worker ativo e controlando a página.");
+      console.log("[SRA] Novo Service Worker ativo.");
     });
   }
 }
@@ -1957,7 +2688,7 @@ function setupMatrixRain() {
   let width = (canvas.width = window.innerWidth);
   let height = (canvas.height = window.innerHeight);
 
-  const chars = "0101010101100101ABCDEF01";
+  const chars = "0101010123456789ABCDEF";
   const fontSize = 14;
   let columns = Math.floor(width / fontSize);
   let drops = Array(columns).fill(1).map(() => Math.floor(Math.random() * -50));
@@ -1972,7 +2703,7 @@ function setupMatrixRain() {
   window.addEventListener("resize", resize);
 
   let lastTime = 0;
-  const fpsInterval = 1000 / 30; // 30 FPS para economizar bateria e CPU
+  const fpsInterval = 1000 / 28; // 28 FPS suaves para economizar bateria e CPU
 
   function draw(currentTime) {
     requestAnimationFrame(draw);
@@ -1982,7 +2713,7 @@ function setupMatrixRain() {
     lastTime = currentTime - (elapsed % fpsInterval);
 
     // Efeito de rastro escuro
-    ctx.fillStyle = "rgba(5, 6, 8, 0.08)";
+    ctx.fillStyle = "rgba(5, 6, 8, 0.09)";
     ctx.fillRect(0, 0, width, height);
 
     ctx.font = `${fontSize}px 'JetBrains Mono', monospace`;
@@ -1993,10 +2724,10 @@ function setupMatrixRain() {
       const y = drops[i] * fontSize;
 
       if (y > 0) {
-        // Cabeça do rastro mais clara e corpo na cor do tema
-        if (Math.random() > 0.88) {
-          ctx.fillStyle = "#ffffff";
-        } else if (Math.random() > 0.5) {
+        // Cabeça do rastro levemente destacada e corpo na cor do tema
+        if (Math.random() > 0.90) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+        } else if (Math.random() > 0.45) {
           ctx.fillStyle = rainColorPrimary;
         } else {
           ctx.fillStyle = rainColorDim;

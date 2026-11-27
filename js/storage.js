@@ -7,9 +7,13 @@ import {
   STORAGE_BACKUP_PREFIX,
   STORAGE_THEME_KEY,
   DEFAULT_THEME_ID,
+  generateCharacterUuid,
   createDefaultCharacter,
   normalizeCharacterSkills
 } from "./constants.js";
+import {
+  deleteCloudCharacter
+} from "./cloud.js";
 
 // Helper para detectar ambiente desktop seguro (Electron)
 function getElectronAPI() {
@@ -29,11 +33,145 @@ function deepClone(obj) {
   }
 }
 
-// Cache local em memória sincronizado com %APPDATA%
+// Cache local em memória sincronizado com %APPDATA% ou sessão na nuvem
 let desktopRosterCache = null;
+let cloudSessionUserId = null;
+let cloudSessionRoster = null;
+
+export function isCloudSessionActive() {
+  return Boolean(cloudSessionUserId && Array.isArray(cloudSessionRoster));
+}
+
+export function getCloudCacheKey(userId) {
+  return `sra_cloud_cache_${userId}`;
+}
+
+export function getCloudActiveIdKey(userId) {
+  return `sra_cloud_active_${userId}`;
+}
+
+export function getCachedCloudRoster(userId) {
+  if (!userId) return [];
+  try {
+    const raw = localStorage.getItem(getCloudCacheKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(c => normalizeCharacterSkills(c)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setCloudRosterSession(userId, roster) {
+  cloudSessionUserId = userId || null;
+  if (!cloudSessionUserId) {
+    cloudSessionRoster = null;
+    return [];
+  }
+
+  let normalized = Array.isArray(roster) ? deepClone(roster).map(c => normalizeCharacterSkills(c)) : [];
+  if (normalized.length === 0) {
+    normalized = [createDefaultCharacter("Novo Runner")];
+  }
+  cloudSessionRoster = normalized;
+
+  try {
+    localStorage.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
+    const preferredActive = localStorage.getItem(getCloudActiveIdKey(cloudSessionUserId));
+    if (preferredActive && cloudSessionRoster.some(c => c.id === preferredActive)) {
+      currentActiveId = preferredActive;
+    } else {
+      currentActiveId = cloudSessionRoster[0].id;
+      localStorage.setItem(getCloudActiveIdKey(cloudSessionUserId), currentActiveId);
+    }
+  } catch {
+    currentActiveId = cloudSessionRoster[0]?.id || null;
+  }
+
+  return deepClone(cloudSessionRoster);
+}
+
+export function clearCloudRosterSession() {
+  cloudSessionUserId = null;
+  cloudSessionRoster = null;
+  currentActiveId = null;
+}
+
+function characterHasMeaningfulContent(charData) {
+  if (!charData || typeof charData !== "object") return false;
+  const c = charData.character || {};
+  if ((c.alias || "").trim() || (c.name || "").trim() || (c.archetype || "").trim()) return true;
+  if ((c.karma || 0) > 0 || (c.totalKarma || 0) > 0 || (c.nuyen || 0) > 0 || (c.plotPoints || 0) > 0) return true;
+  if (Array.isArray(charData.skills) && charData.skills.length > 0) return true;
+  if (Array.isArray(charData.weapons) && charData.weapons.length > 0) return true;
+  if (Array.isArray(charData.shadowAmps) && charData.shadowAmps.length > 0) return true;
+  if (Array.isArray(charData.vehicles) && charData.vehicles.length > 0) return true;
+  if (Array.isArray(charData.contacts) && charData.contacts.length > 0) return true;
+  if (Array.isArray(charData.gear) && charData.gear.length > 0) return true;
+  if (Array.isArray(charData.cues) && charData.cues.some(x => String(x || "").trim())) return true;
+  if (Array.isArray(charData.dispositions) && charData.dispositions.some(x => String(x || "").trim())) return true;
+  if (Array.isArray(charData.qualities) && charData.qualities.some(q => (q?.name || "").trim() || (q?.effect || "").trim())) return true;
+  if ((charData.notes || "").trim()) return true;
+  return false;
+}
+
+export function getUnmigratedGuestCharacters(userId) {
+  if (!userId) return [];
+  try {
+    if (localStorage.getItem(`sra_guest_migrated_${userId}`) === "done") {
+      return [];
+    }
+    let rawList = [];
+    const electron = getElectronAPI();
+    if (electron && Array.isArray(electron.initialState?.roster) && electron.initialState.roster.length > 0) {
+      rawList = deepClone(electron.initialState.roster);
+    } else {
+      const raw = localStorage.getItem(STORAGE_ROSTER_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) rawList = parsed;
+      }
+    }
+    return rawList.map(c => normalizeCharacterSkills(c)).filter(characterHasMeaningfulContent);
+  } catch {
+    return [];
+  }
+}
+
+export function markGuestMigrationHandled(userId) {
+  if (!userId) return;
+  try {
+    localStorage.setItem(`sra_guest_migrated_${userId}`, "done");
+  } catch {}
+}
+
+// Atualiza o cache em memória a partir do disco no Desktop (ex: após restaurar backup)
+export async function reloadRosterFromDesktop() {
+  const electron = getElectronAPI();
+  if (!electron || typeof electron.loadRoster !== "function") return null;
+  try {
+    const freshRoster = await electron.loadRoster();
+    if (Array.isArray(freshRoster) && freshRoster.length > 0) {
+      desktopRosterCache = deepClone(freshRoster).map(c => normalizeCharacterSkills(c));
+      currentActiveId = desktopRosterCache[0].id;
+      try {
+        localStorage.setItem(STORAGE_ROSTER_KEY, JSON.stringify(desktopRosterCache));
+        localStorage.setItem(STORAGE_ACTIVE_ID_KEY, currentActiveId);
+      } catch {}
+      return desktopRosterCache;
+    }
+  } catch (err) {
+    console.error("[Storage] Failed to reload roster from desktop:", err);
+  }
+  return null;
+}
 
 // Carrega todas as fichas salvas
 export function loadRoster() {
+  if (isCloudSessionActive()) {
+    return deepClone(cloudSessionRoster).map(c => normalizeCharacterSkills(c));
+  }
+
   const electron = getElectronAPI();
 
   // Se estiver no Desktop Windows (Electron)
@@ -116,19 +254,29 @@ export function loadRoster() {
   }
 }
 
-// Salva a lista completa de personagens no armazenamento local
-export function saveRoster(roster) {
+// Salva a lista completa de personagens no armazenamento local ou cache de nuvem
+export function saveRoster(roster, options = {}) {
+  const { skipElectron = false } = options;
   try {
     if (!Array.isArray(roster)) {
       throw new Error("Invalid roster array provided to saveRoster.");
     }
+
+    if (isCloudSessionActive()) {
+      cloudSessionRoster = deepClone(roster);
+      try {
+        localStorage.setItem(getCloudCacheKey(cloudSessionUserId), JSON.stringify(cloudSessionRoster));
+      } catch {}
+      return true;
+    }
+
     desktopRosterCache = roster;
     try {
       localStorage.setItem(STORAGE_ROSTER_KEY, JSON.stringify(roster));
     } catch {}
 
     const electron = getElectronAPI();
-    if (electron) {
+    if (electron && !skipElectron) {
       electron.saveRoster(roster).catch(err => {
         console.error("[Storage] Native saveRoster failed:", err);
       });
@@ -146,6 +294,17 @@ let currentActiveId = null;
 // Retorna o ID da ficha ativa no momento
 export function getActiveCharacterId() {
   if (currentActiveId) return currentActiveId;
+  if (isCloudSessionActive()) {
+    try {
+      const storedCloudId = localStorage.getItem(getCloudActiveIdKey(cloudSessionUserId));
+      if (storedCloudId && cloudSessionRoster.some(c => c.id === storedCloudId)) {
+        currentActiveId = storedCloudId;
+        return storedCloudId;
+      }
+    } catch {}
+    currentActiveId = cloudSessionRoster[0]?.id || null;
+    return currentActiveId;
+  }
   const electron = getElectronAPI();
   if (electron && electron.initialState && electron.initialState.activeId) {
     currentActiveId = electron.initialState.activeId;
@@ -175,6 +334,10 @@ export function setActiveCharacterId(id) {
   try {
     if (id) {
       currentActiveId = id;
+      if (isCloudSessionActive()) {
+        localStorage.setItem(getCloudActiveIdKey(cloudSessionUserId), id);
+        return;
+      }
       localStorage.setItem(STORAGE_ACTIVE_ID_KEY, id);
       const electron = getElectronAPI();
       if (electron) {
@@ -205,14 +368,15 @@ export function loadCharacter() {
 }
 
 // Salva os dados da ficha atual no roster
-export function saveCharacter(charData) {
+export function saveCharacter(charData, options = {}) {
+  const { sync = false } = options;
   try {
     if (!charData || typeof charData !== "object") {
       throw new Error("Invalid character object provided to saveCharacter.");
     }
 
     if (!charData.id) {
-      charData.id = `char_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      charData.id = generateCharacterUuid();
     }
 
     charData.updatedAt = new Date().toISOString();
@@ -225,8 +389,12 @@ export function saveCharacter(charData) {
       roster.push(charData);
     }
 
-    saveRoster(roster);
+    saveRoster(roster, { skipElectron: sync });
     setActiveCharacterId(charData.id);
+
+    if (isCloudSessionActive()) {
+      return { success: true, timestamp: charData.updatedAt };
+    }
 
     // Salva também na chave legada por compatibilidade
     try {
@@ -235,9 +403,16 @@ export function saveCharacter(charData) {
 
     const electron = getElectronAPI();
     if (electron) {
-      electron.saveCharacter(charData).catch(err => {
-        console.error("[Storage] Native saveCharacter error:", err);
-      });
+      if (sync && typeof electron.saveCharacterSync === "function") {
+        const res = electron.saveCharacterSync(charData);
+        if (res && !res.success) {
+          console.error("[Storage] Native saveCharacterSync error:", res.error);
+        }
+      } else {
+        electron.saveCharacter(charData).catch(err => {
+          console.error("[Storage] Native saveCharacter error:", err);
+        });
+      }
     }
 
     return { success: true, timestamp: charData.updatedAt };
@@ -268,11 +443,20 @@ export function duplicateCharacterInRoster(charId) {
 
   // Cópia profunda dos dados
   const copy = JSON.parse(JSON.stringify(source));
-  copy.id = `char_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  
-  const currentAlias = copy.character?.alias || copy.character?.name || "Runner";
-  copy.character.alias = `${currentAlias} (Cópia)`;
-  copy.character.name = copy.character.alias;
+  copy.id = generateCharacterUuid();
+  delete copy._ownerId;
+  delete copy._legacyId;
+
+  const hasAlias = Boolean(copy.character?.alias && copy.character.alias.trim());
+  const hasName = Boolean(copy.character?.name && copy.character.name.trim());
+  if (hasAlias) {
+    copy.character.alias = `${copy.character.alias.trim()} (Cópia)`;
+  } else if (hasName) {
+    copy.character.name = `${copy.character.name.trim()} (Cópia)`;
+    copy.character.alias = copy.character.name;
+  } else {
+    copy.character.alias = "Runner (Cópia)";
+  }
   copy.createdAt = new Date().toISOString();
   copy.updatedAt = new Date().toISOString();
 
@@ -303,18 +487,24 @@ export function deleteCharacterFromRoster(charId) {
 
   saveRoster(roster);
 
-  const electron = getElectronAPI();
-  if (electron) {
-    electron.deleteCharacter(charId).catch(console.error);
+  if (isCloudSessionActive()) {
+    deleteCloudCharacter(charId).catch(console.error);
+  } else {
+    const electron = getElectronAPI();
+    if (electron) {
+      electron.deleteCharacter(charId).catch(console.error);
+    }
   }
 
   let newActiveId = activeId;
   if (activeId === charId) {
     newActiveId = roster[0].id;
     setActiveCharacterId(newActiveId);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(roster[0]));
-    } catch {}
+    if (!isCloudSessionActive()) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(roster[0]));
+      } catch {}
+    }
   }
 
   return {

@@ -1,20 +1,20 @@
 # Avisos de Terceiros e Componentes de Código Aberto
 
-Este documento relaciona os avisos de atribuição, marcas e licenças de componentes de terceiros utilizados no projeto **Terminal Clandestino de Gerenciamento de Runner** (Shadowrun: Anarchy — Gerenciador de Fichas).
+Este documento lista as atribuições, marcas e licenças de componentes de terceiros utilizados no projeto **Terminal de Gerenciamento de Runner** (*Shadowrun: Anarchy* — Gerenciador de Fichas).
 
 ---
 
-## 1. Referências ao Universo Shadowrun
+## 1. Referências ao Universo *Shadowrun*
 
-- **Shadowrun** e **Shadowrun: Anarchy** são marcas e propriedades intelectuais pertencentes aos seus respectivos detentores (como The Topps Company, Inc. e Catalyst Game Labs).
-- Este projeto é uma ferramenta amadora, complementar e independente, desenvolvida sem fins lucrativos ou comerciais, destinada ao uso pessoal em partidas privadas de RPG entre amigos.
-- O projeto não possui afiliação, patrocínio ou endosso por parte dos titulares oficiais da franquia. O uso de nomes de atributos, perícias e termos do sistema tem finalidade puramente referencial para viabilizar as fichas de jogo.
+- **Shadowrun** e **Shadowrun: Anarchy** são marcas registradas e propriedades intelectuais pertencentes aos seus respectivos titulares (**The Topps Company, Inc.** e **Catalyst Game Labs**).
+- Este projeto é uma ferramenta complementar e independente, sem fins lucrativos ou comerciais, criada para apoiar partidas recreativas de RPG.
+- O aplicativo não possui afiliação, patrocínio ou endosso oficial das detentoras da franquia. O uso de nomes de atributos, perícias e termos de regras tem finalidade exclusivamente referencial para estruturar a ficha.
 
 ---
 
 ## 2. Fontes Tipográficas Locais (SIL Open Font License 1.1)
 
-O aplicativo utiliza as seguintes famílias tipográficas armazenadas localmente para permitir o funcionamento offline. Todas são distribuídas sob a **SIL Open Font License, Version 1.1 (OFL)**:
+O aplicativo incorpora localmente as seguintes famílias tipográficas para funcionamento offline, todas regidas pela **SIL Open Font License, Version 1.1 (OFL)**:
 
 - **Chakra Petch:** Copyright (c) 2018 Cadson Demak (https://github.com/cadsondemak/chakra-petch)
 - **JetBrains Mono:** Copyright (c) 2020 JetBrains s.r.o. (https://github.com/JetBrains/JetBrainsMono)
@@ -93,7 +93,7 @@ permission.
 must be distributed entirely under this license, and must not be
 distributed under any other license. The requirement for fonts to
 remain under this license does not apply to any document created
-using the Font Software.
+using the fonts or their derivatives.
 
 TERMINATION
 This license becomes null and void if any of the above conditions are
@@ -107,20 +107,21 @@ OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
 COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
-OTHER DEALINGS IN THE FONT SOFTWARE.
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE FONT SOFTWARE.
 ```
 
 ---
 
-## 3. Ferramentas da Versão Desktop (Licença MIT)
+## 3. Bibliotecas, Ferramentas e Runtime (Licença MIT e BSD)
 
-Para a compilação e execução da versão desktop para Windows, o projeto utiliza dependências de desenvolvimento regidas pela **Licença MIT**:
+O projeto utiliza as seguintes bibliotecas e dependências sob **Licença MIT**:
 
+- **@supabase/supabase-js:** Copyright (c) Supabase, Inc. and contributors (https://github.com/supabase/supabase-js) — cliente empacotado localmente para autenticação, banco de dados e sincronização em tempo real.
 - **Electron:** Copyright (c) Electron contributors / OpenJS Foundation (https://github.com/electron/electron)
 - **electron-builder:** Copyright (c) electron-builder contributors (https://github.com/electron-userland/electron-builder)
 
-O runtime empacotado pelo Electron também integra projetos de código aberto como Chromium, Node.js e V8, sob suas respectivas licenças livres (como BSD e MIT).
+O executável empacotado pelo Electron também inclui componentes de runtime como Chromium, Node.js e V8, cujas licenças integrais acompanham a distribuição desktop no arquivo `LICENSES.chromium.html` (e `LICENSE.electron.txt`).
 
 ### Texto da Licença MIT
 

@@ -45,8 +45,11 @@ child.on("exit", (code, signal) => {
   clearTimeout(timeout);
   console.log(`[E2E] Processo finalizado (code: ${code}, signal: ${signal})`);
   
-  // Verifica se o diretório de dados em %APPDATA%/ShadowrunAnarchy/data foi criado
-  const appDataDir = path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "shadowrun-anarchy", "data");
+  // Verifica se o diretório de dados em %APPDATA%/Shadowrun Anarchy/data foi criado
+  const appDataRoot = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+  const primaryAppDataDir = path.join(appDataRoot, "Shadowrun Anarchy", "data");
+  const legacyAppDataDir = path.join(appDataRoot, "shadowrun-anarchy", "data");
+  const appDataDir = fs.existsSync(primaryAppDataDir) ? primaryAppDataDir : legacyAppDataDir;
   console.log(`[E2E] Verificando diretório de persistência: ${appDataDir}`);
   
   if (fs.existsSync(appDataDir)) {

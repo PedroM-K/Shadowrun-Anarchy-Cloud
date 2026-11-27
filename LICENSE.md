@@ -1,51 +1,46 @@
 # Licença de Uso e Informações de Autoria
 
-**Projeto:** Terminal Clandestino de Gerenciamento de Runner (Shadowrun: Anarchy — Gerenciador de Fichas)  
+**Projeto:** Terminal de Gerenciamento de Runner (*Shadowrun: Anarchy* — Gerenciador de Fichas)  
 **Autor dos Materiais Originais:** Pedro Moreira de Souza  
 **Ano:** 2026  
 
 ---
 
-## 1. Contexto e Finalidade
+## 1. Titularidade e Objeto
 
-Este aplicativo foi desenvolvido de forma independente como uma ferramenta pessoal e recreativa para auxiliar no gerenciamento de fichas de personagens e na rolagem de dados durante sessões privadas de RPG entre amigos, utilizando as regras de *Shadowrun: Anarchy*.
-
-O projeto não tem finalidade comercial, publicitária ou de distribuição pública neste momento.
+O código-fonte original, a arquitetura da aplicação, os scripts de construção e empacotamento, os estilos visuais e os textos redigidos pelo autor são de propriedade intelectual exclusiva de **Pedro Moreira de Souza**, protegidos pela legislação brasileira aplicável (incluindo a Lei nº 9.609/1998 e a Lei nº 9.610/1998) e tratados internacionais pertinentes.
 
 ---
 
-## 2. Autoria e Materiais Originais
+## 2. Permissões de Uso (Uso Pessoal e Não Comercial)
 
-São de autoria e titularidade de **Pedro Moreira de Souza** os materiais originais que ele efetivamente desenvolveu neste projeto, compreendendo:
-- O código-fonte original da aplicação (arquivos HTML, CSS, JavaScript e scripts de suporte);
-- A arquitetura, estrutura dos módulos e lógica de funcionamento da ficha;
-- O design de interface, elementos visuais originais e estilos do terminal;
-- A documentação e os textos explicativos redigidos pelo autor.
+São permitidos gratuitamente, para fins estritamente pessoais, recreativos e de estudo:
 
----
-
-## 3. Condições de Uso (Uso Privado entre Amigos)
-
-- **Permissão de uso pessoal:** O aplicativo pode ser utilizado livremente para fins pessoais e não comerciais por mim e pelos participantes das nossas partidas de RPG, incluindo criação, preenchimento, edição, importação e exportação de fichas.
-- **Propriedade dos dados:** As fichas, anotações e arquivos (JSON ou PDF) gerados durante o uso pertencem aos seus respectivos criadores e jogadores.
-- **Distribuição restrita:** Como se trata de um projeto de uso privado, é vedada a comercialização, venda, cobrança por acesso ou redistribuição pública do código-fonte ou dos executáveis sem autorização prévia do autor.
-- **Créditos:** Os avisos de autoria originais devem ser preservados.
+- **Uso da aplicação:** executar, criar, editar, importar, exportar e imprimir fichas de personagens em sessões de RPG entre amigos ou solo (versão web e desktop);
+- **Consulta e estudo do código:** visualizar e executar localmente o código-fonte disponibilizado no repositório público para fins de aprendizado ou uso pessoal;
+- **Propriedade dos dados do usuário:** todas as fichas, anotações, backups e exportações (arquivos `.json` e `.pdf`) produzidos durante o uso pertencem integralmente aos seus respectivos usuários e jogadores.
 
 ---
 
-## 4. Direitos de Terceiros e Marcas
+## 3. Restrições
 
-- **Shadowrun:** O autor não é proprietário e não reivindica direitos sobre o nome *Shadowrun*, *Shadowrun: Anarchy*, regras oficiais, livros, ilustrações ou o universo ficcional do jogo, que pertencem aos seus respectivos titulares (como The Topps Company, Inc. e Catalyst Game Labs). O uso de termos do jogo ocorre unicamente para compatibilidade com as regras nas sessões de RPG.
-- **Componentes e Fontes:** As fontes tipográficas locais e as ferramentas de desenvolvimento utilizadas no projeto pertencem aos seus respectivos autores e continuam regidas por suas licenças originais, detalhadas no arquivo `THIRD-PARTY-NOTICES.md`.
+Sem autorização prévia e expressa por escrito do autor, **não é permitido**:
 
----
-
-## 5. Eventual Publicação Futura
-
-Caso o projeto venha a ser disponibilizado publicamente, compartilhado amplamente ou integrado a um portfólio profissional no futuro, este documento e as atribuições de terceiros serão revistos para assegurar a conformidade com o novo cenário de divulgação.
+1. Comercializar, vender, alugar, sublicenciar ou cobrar pelo acesso ao aplicativo, ao código-fonte ou a versões derivadas;
+2. Redistribuir publicamente executáveis, instaladores ou pacotes modificados como produto próprio ou de terceiros;
+3. Remover, ocultar ou alterar avisos de autoria, direitos autorais, marca ou referências a licenças de terceiros presentes no aplicativo e em sua documentação.
 
 ---
 
-## 6. Isenção Simples de Responsabilidade
+## 4. Propriedade Intelectual de Terceiros e Marcas
 
-O aplicativo é fornecido "no estado em que se encontra" (*as is*), para uso recreativo. O autor empenhou-se na estabilidade do sistema, mas não garante funcionamento livre de imprevistos. Recomenda-se aos jogadores manterem cópias de suas fichas por meio das opções de exportação e backup do próprio sistema.
+- **Shadowrun e Shadowrun: Anarchy:** são marcas registradas e propriedades intelectuais pertencentes aos seus respectivos titulares (**The Topps Company, Inc.** e **Catalyst Game Labs**). Este aplicativo é uma ferramenta independente feita por fã, sem afiliação, patrocínio ou endosso oficial. O uso de nomes de atributos, perícias e termos mecânicos tem finalidade puramente referencial para compatibilidade com fichas de jogo, não incluindo livros, artes oficiais ou material editorial protegido.
+- **Componentes de Terceiros e Fontes:** as fontes tipográficas locais e ferramentas de desenvolvimento integram suas próprias licenças livres (SIL OFL 1.1 e MIT), detalhadas no arquivo `THIRD-PARTY-NOTICES.md`.
+
+---
+
+## 5. Isenção de Garantias e Limitação de Responsabilidade
+
+Este software é fornecido **"no estado em que se encontra" (*as is*)**, sem garantias expressas ou implícitas de funcionamento contínuo, adequação a um propósito específico ou ausência de falhas.
+
+Na extensão máxima permitida pela legislação brasileira, o autor não se responsabiliza por eventuais perdas de dados, indisponibilidades ou danos decorrentes do uso ou da impossibilidade de uso do aplicativo. Recomenda-se manter cópias regulares das fichas por meio das funções de exportação e backup do sistema.

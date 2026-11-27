@@ -1,21 +1,23 @@
 // Service worker para funcionamento offline (PWA)
 
-const CACHE_NAME = "sr-anarchy-sheet-v43";
+const CACHE_NAME = "sr-anarchy-sheet-v45";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./manifest.json",
   "./css/fonts.css",
   "./css/theme.css",
-  "./css/theme.css?v=43",
+  "./css/theme.css?v=45",
   "./css/animations.css",
-  "./css/animations.css?v=43",
+  "./css/animations.css?v=45",
   "./css/layout.css",
-  "./css/layout.css?v=43",
+  "./css/layout.css?v=45",
   "./css/components.css",
-  "./css/components.css?v=43",
+  "./css/components.css?v=45",
+  "./js/vendor/supabase.js",
+  "./js/vendor/supabase.js?v=45",
   "./js/bundle.js",
-  "./js/bundle.js?v=43"
+  "./js/bundle.js?v=45"
 ];
 
 // Instalação: baixa os arquivos essenciais para o cache e ativa imediatamente
@@ -50,6 +52,9 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(event.request.url);
   const isSameOrigin = url.origin === self.location.origin;
+
+  // Nunca interceptar ou cachear requisições externas (Supabase Auth, REST, Realtime WebSockets)
+  if (!isSameOrigin) return;
 
   // Se for navegação ou arquivo de código/estilo da aplicação
   const isCodeAsset = isSameOrigin && (

@@ -46,6 +46,7 @@
       "icons/icon.ico",
       "icons/icon.png",
       "icons/icon.svg",
+      "js/vendor/**/*",
       "js/bundle.js",
       "electron/**/*"
     ],
@@ -85,5 +86,8 @@
       "LICENSE.md",
       "THIRD-PARTY-NOTICES.md"
     ]
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2"
   }
 }
