@@ -6828,6 +6828,12 @@
         confirmBtn.textContent = "ENTRANDO...";
       }
       try {
+        if (charId) {
+          const selectedChar = store.getRoster().find(c => c.id === charId) || store.get();
+          if (selectedChar && selectedChar.id === charId) {
+            await store.pushCharacterToCloud(JSON.parse(JSON.stringify(selectedChar)), { isGmEdit: false });
+          }
+        }
         await acceptCampaignInvite(inviteCode, charId || null);
         const joinInput = document.getElementById("input-join-campaign-code");
         if (joinInput) joinInput.value = "";
@@ -7091,6 +7097,12 @@
       const campId = selectEl.getAttribute("data-campaign-id");
       const charId = selectEl.value || null;
       try {
+        if (charId) {
+          const selectedChar = store.getRoster().find(c => c.id === charId) || store.get();
+          if (selectedChar && selectedChar.id === charId) {
+            await store.pushCharacterToCloud(JSON.parse(JSON.stringify(selectedChar)), { isGmEdit: false });
+          }
+        }
         await changeMyCampaignCharacter(campId, charId);
         renderCampaignsTab();
         showToast("Ficha vinculada atualizada na campanha!", "success");
@@ -8997,7 +9009,7 @@
     }
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=47", { updateViaCache: "none" })
+        navigator.serviceWorker.register("./sw.js?v=48", { updateViaCache: "none" })
           .then(reg => {
             console.log("[SRA] Service Worker linked:", reg.scope);
             if (typeof reg.update === "function") {
