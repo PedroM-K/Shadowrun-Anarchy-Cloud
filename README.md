@@ -53,3 +53,5 @@ JavaScript, HTML, CSS, Supabase, Electron e Python (build/ícones).
 ## Licença
 
 Consulte [LICENSE.md](./LICENSE.md) e [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md). Projeto independente de fã, sem afiliação oficial com a Catalyst Game Labs ou Topps.
+
+**Autor:** [Pedro Moreira de Souza](https://github.com/PedroM-K)
